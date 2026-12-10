@@ -37,6 +37,14 @@
     {
       "path": "/api/cron/discovery",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/clean-expired",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/social-worker",
+      "schedule": "*/30 * * * *"
     }
   ]
 }

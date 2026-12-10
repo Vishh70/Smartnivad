@@ -22,10 +22,10 @@ const prisma = new PrismaClient({ adapter });
 
 const categories = [
   {
-    slug: "laptops",
-    name: "Laptops",
-    icon: "Laptop",
-    description: "Performance laptops, ultrabooks, and creator machines.",
+    slug: "mobiles",
+    name: "Mobiles",
+    icon: "Smartphone",
+    description: "Smartphones, 5G phones, and mobile accessories.",
   },
   {
     slug: "smartphones",
@@ -34,16 +34,146 @@ const categories = [
     description: "Flagship phones, midrange picks, and mobile accessories.",
   },
   {
+    slug: "laptops",
+    name: "Laptops",
+    icon: "Laptop",
+    description: "Performance laptops, ultrabooks, and creator machines.",
+  },
+  {
+    slug: "electronics",
+    name: "Electronics",
+    icon: "Cpu",
+    description: "TVs, cameras, tablets, smartwatches, and gadgets.",
+  },
+  {
+    slug: "computers",
+    name: "Computers",
+    icon: "Laptop",
+    description: "Desktops, monitors, keyboards, mice, and PC parts.",
+  },
+  {
+    slug: "gaming",
+    name: "Gaming",
+    icon: "Gamepad2",
+    description: "Gaming laptops, consoles, monitors, and peripherals.",
+  },
+  {
+    slug: "headphones",
+    name: "Headphones",
+    icon: "Headphones",
+    description: "ANC headphones, TWS earbuds, and speakers.",
+  },
+  {
     slug: "audio",
     name: "Audio",
     icon: "Headphones",
     description: "Headphones, earbuds, speakers, and creator audio gear.",
   },
   {
-    slug: "gaming",
-    name: "Gaming",
-    icon: "Gamepad2",
-    description: "Gaming laptops, monitors, handhelds, and peripherals.",
+    slug: "fashion",
+    name: "Fashion",
+    icon: "Tag",
+    description: "Men's and women's apparel, footwear, and watches.",
+  },
+  {
+    slug: "home-and-kitchen",
+    name: "Home and Kitchen",
+    icon: "Home",
+    description: "Cookware, storage, dining, decor, and home essentials.",
+  },
+  {
+    slug: "grocery",
+    name: "Grocery",
+    icon: "ShoppingBag",
+    description: "Pantry staples, snacks, beverages, and daily essentials.",
+  },
+  {
+    slug: "beauty",
+    name: "Beauty",
+    icon: "Sparkles",
+    description: "Skincare, makeup, grooming, and fragrances.",
+  },
+  {
+    slug: "personal-care",
+    name: "Personal Care",
+    icon: "Heart",
+    description: "Haircare, hygiene, wellness, and grooming.",
+  },
+  {
+    slug: "sports",
+    name: "Sports",
+    icon: "Activity",
+    description:
+      "Fitness gear, running shoes, treadmills, and outdoor equipment.",
+  },
+  {
+    slug: "furniture",
+    name: "Furniture",
+    icon: "Armchair",
+    description: "Office chairs, desks, beds, and storage furniture.",
+  },
+  {
+    slug: "automotive",
+    name: "Automotive",
+    icon: "Car",
+    description: "Car & bike accessories, dashcams, and tire inflators.",
+  },
+  {
+    slug: "books",
+    name: "Books",
+    icon: "BookOpen",
+    description: "Bestsellers, exam prep, fiction, and non-fiction.",
+  },
+  {
+    slug: "travel",
+    name: "Travel",
+    icon: "Plane",
+    description: "Luggage, backpacks, flights, and hotel offers.",
+  },
+  {
+    slug: "appliances",
+    name: "Appliances",
+    icon: "Zap",
+    description:
+      "ACs, refrigerators, washing machines, and kitchen appliances.",
+  },
+];
+
+const subcategories: Array<{
+  slug: string;
+  name: string;
+  parentSlug: string;
+  description: string;
+}> = [
+  {
+    slug: "5g-smartphones",
+    name: "5G Smartphones",
+    parentSlug: "mobiles",
+    description: "Latest 5G mobile deals.",
+  },
+  {
+    slug: "gaming-laptops",
+    name: "Gaming Laptops",
+    parentSlug: "laptops",
+    description: "RTX and creator gaming laptops.",
+  },
+  {
+    slug: "tws-earbuds",
+    name: "TWS Earbuds",
+    parentSlug: "headphones",
+    description: "True wireless earbuds and neckbands.",
+  },
+  {
+    slug: "smartwatches",
+    name: "Smartwatches",
+    parentSlug: "electronics",
+    description: "AMOLED and fitness smartwatches.",
+  },
+  {
+    slug: "kitchen-appliances",
+    name: "Kitchen Appliances",
+    parentSlug: "appliances",
+    description: "Air fryers, mixers, and coffee makers.",
   },
 ];
 
@@ -53,21 +183,65 @@ const stores = [
     name: "Amazon",
     website: "https://www.amazon.in",
     affiliateBaseUrl: "https://www.amazon.in",
-    description: "Broad tech marketplace with frequent lightning deals.",
+    description:
+      "India's largest online marketplace with lightning deals and Prime offers.",
   },
   {
     slug: "flipkart",
     name: "Flipkart",
     website: "https://www.flipkart.com",
     affiliateBaseUrl: "https://www.flipkart.com",
-    description: "India-focused marketplace with strong electronics offers.",
+    description:
+      "Top Indian marketplace for mobiles, electronics, fashion, and Big Billion Days.",
+  },
+  {
+    slug: "myntra",
+    name: "Myntra",
+    website: "https://www.myntra.com",
+    affiliateBaseUrl: "https://www.myntra.com",
+    description: "Leading fashion, footwear, and lifestyle storefront.",
+  },
+  {
+    slug: "ajio",
+    name: "AJIO",
+    website: "https://www.ajio.com",
+    affiliateBaseUrl: "https://www.ajio.com",
+    description: "Curated fashion, sneakers, and seasonal apparel discounts.",
+  },
+  {
+    slug: "meesho",
+    name: "Meesho",
+    website: "https://www.meesho.com",
+    affiliateBaseUrl: "https://www.meesho.com",
+    description: "Budget-friendly home, fashion, and daily utility deals.",
+  },
+  {
+    slug: "tata-cliq",
+    name: "Tata CLiQ",
+    website: "https://www.tatacliq.com",
+    affiliateBaseUrl: "https://www.tatacliq.com",
+    description: "Authentic electronics, luxury fashion, and watches.",
   },
   {
     slug: "croma",
     name: "Croma",
     website: "https://www.croma.com",
     affiliateBaseUrl: "https://www.croma.com",
-    description: "Retailer for curated electronics and appliance deals.",
+    description: "Omni-channel electronics and home appliances retailer.",
+  },
+  {
+    slug: "reliance-digital",
+    name: "Reliance Digital",
+    website: "https://www.reliancedigital.in",
+    affiliateBaseUrl: "https://www.reliancedigital.in",
+    description: "Consumer electronics, TVs, laptops, and large appliances.",
+  },
+  {
+    slug: "nykaa",
+    name: "Nykaa",
+    website: "https://www.nykaa.com",
+    affiliateBaseUrl: "https://www.nykaa.com",
+    description: "Beauty, skincare, cosmetics, and wellness offers.",
   },
 ];
 
@@ -272,6 +446,28 @@ async function main() {
     });
   }
 
+  for (const sub of subcategories) {
+    const parent = await prisma.category.findUnique({
+      where: { slug: sub.parentSlug },
+    });
+    if (parent) {
+      await prisma.category.upsert({
+        where: { slug: sub.slug },
+        update: {
+          name: sub.name,
+          description: sub.description,
+          parentId: parent.id,
+        },
+        create: {
+          slug: sub.slug,
+          name: sub.name,
+          description: sub.description,
+          parentId: parent.id,
+        },
+      });
+    }
+  }
+
   for (const store of stores) {
     await prisma.store.upsert({
       where: { slug: store.slug },
@@ -313,6 +509,68 @@ async function main() {
         price: deal.currentPrice,
         originalPrice: deal.originalPrice,
         discount: deal.discount,
+      },
+    });
+  }
+
+  // Seed sample Sale Events & Coupons for parity testing
+  const now = new Date();
+  const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const amazonStore = await prisma.store.findUnique({
+    where: { slug: "amazon" },
+  });
+  const flipkartStore = await prisma.store.findUnique({
+    where: { slug: "flipkart" },
+  });
+
+  if (amazonStore) {
+    await prisma.saleEvent.upsert({
+      where: { slug: "amazon-super-saver-days" },
+      update: { startDate: now, endDate: nextWeek, isFeatured: true },
+      create: {
+        slug: "amazon-super-saver-days",
+        title: "Amazon Super Saver Days",
+        description:
+          "Curated electronics, home, and appliance price drops across Amazon India.",
+        storeId: amazonStore.id,
+        startDate: now,
+        endDate: nextWeek,
+        isFeatured: true,
+      },
+    });
+    await prisma.coupon.upsert({
+      where: { slug: "amazon-electronics-save10" },
+      update: { isVerified: true },
+      create: {
+        slug: "amazon-electronics-save10",
+        title: "Extra 10% Instant Bank Discount on Electronics",
+        code: "ELEC10",
+        discountText: "10% OFF",
+        description: "Applicable on eligible electronics orders above ₹5,000.",
+        terms: "Valid once per card on select categories.",
+        instructions:
+          "Apply code or select eligible bank card at Amazon checkout.",
+        isVerified: true,
+        affiliateUrl: "https://www.amazon.in?tag=smartnivad-21",
+        storeId: amazonStore.id,
+        expiresAt: nextWeek,
+      },
+    });
+  }
+
+  if (flipkartStore) {
+    await prisma.saleEvent.upsert({
+      where: { slug: "flipkart-electronics-bonanza" },
+      update: { startDate: now, endDate: nextWeek, isFeatured: true },
+      create: {
+        slug: "flipkart-electronics-bonanza",
+        title: "Flipkart Electronics Bonanza",
+        description:
+          "Special markdowns on smartphones, laptops, and audio gear.",
+        storeId: flipkartStore.id,
+        startDate: now,
+        endDate: nextWeek,
+        isFeatured: true,
       },
     });
   }

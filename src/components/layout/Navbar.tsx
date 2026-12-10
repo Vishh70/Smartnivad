@@ -2,75 +2,65 @@
 
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Menu,
   X,
-  Tag,
-  Store,
-  Cpu,
-  BookOpen,
-  HelpCircle,
-  Laptop,
-  Smartphone,
-  Headphones,
-  Gamepad2,
   UserCircle,
   LogOut,
   ChevronDown,
-  Zap,
   Heart,
+  Store,
+  Tag,
+  Zap,
+  Flame,
+  BookOpen,
+  HelpCircle,
+  Calendar,
+  Grid,
 } from "lucide-react";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
-import type { PrismaCategory } from "@/types";
+import type { PrismaCategory, PrismaStore } from "@/types";
 import { useWishlist } from "@/context/WishlistContext";
 import { GlobalSearchModal } from "@/components/ui/GlobalSearchModal";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 
 interface NavbarProps {
   categories?: PrismaCategory[];
+  stores?: PrismaStore[];
 }
 
-export function Navbar({ categories = [] }: NavbarProps) {
+export function Navbar({ categories = [], stores = [] }: NavbarProps) {
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState("");
   const profileRef = useRef<HTMLDivElement>(null);
   const { data: session, status } = useSession();
-  const hardwareCategories = categories.length
-    ? categories.slice(0, 12)
-    : [
-        { slug: "laptops", name: "Laptops", icon: "Laptop" },
-        { slug: "smartphones", name: "Smartphones", icon: "Smartphone" },
-        { slug: "audio", name: "Audio", icon: "Headphones" },
-        { slug: "gaming", name: "Gaming", icon: "Gamepad2" },
-      ];
-
   const { totalSaved } = useWishlist();
 
-  const getCategoryIcon = (icon: string | null | undefined) => {
-    switch (icon) {
-      case "Laptop":
-        return <Laptop size={16} />;
-      case "Smartphone":
-        return <Smartphone size={16} />;
-      case "Headphones":
-        return <Headphones size={16} />;
-      case "Gamepad2":
-        return <Gamepad2 size={16} />;
-      default:
-        return <Cpu size={16} />;
-    }
-  };
+  const navCategories = categories.length
+    ? categories.filter((c) => !("parentId" in c && c.parentId)).slice(0, 12)
+    : [
+        { slug: "mobiles", name: "Mobiles" },
+        { slug: "laptops", name: "Laptops" },
+        { slug: "electronics", name: "Electronics" },
+        { slug: "fashion", name: "Fashion" },
+        { slug: "home-and-kitchen", name: "Home & Kitchen" },
+      ];
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  const navStores = stores.length
+    ? stores.slice(0, 10)
+    : [
+        { slug: "amazon", name: "Amazon" },
+        { slug: "flipkart", name: "Flipkart" },
+        { slug: "myntra", name: "Myntra" },
+        { slug: "ajio", name: "AJIO" },
+        { slug: "croma", name: "Croma" },
+      ];
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -103,184 +93,258 @@ export function Navbar({ categories = [] }: NavbarProps) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const handleHeaderSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = headerQuery.trim();
+    if (q) {
+      router.push(`/deal-finder?q=${encodeURIComponent(q)}`);
+    } else {
+      router.push("/deal-finder");
+    }
+  };
+
   return (
     <>
-      <nav
-        className={`fixed top-0 w-full z-50 transition-all duration-300 pt-[env(safe-area-inset-top)] ${
-          isScrolled
-            ? "bg-white/85 backdrop-blur-2xl border-b border-gray-200/50 shadow-sm"
-            : "bg-transparent border-transparent"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <Link
-              href="/"
-              className="text-2xl font-black text-gray-900 tracking-tight shrink-0 flex items-center gap-2"
-            >
-              <Image
-                src="/logo.png"
-                alt="SmartNivad Logo"
-                width={36}
-                height={36}
-                className="object-contain drop-shadow-sm"
-              />
-              SmartNivad
-            </Link>
-
-            {/* Desktop Nav */}
-            <div className="hidden lg:flex items-center gap-8 font-medium">
-              <div className="relative group">
-                <button className="flex items-center gap-1.5 text-gray-600 hover:text-[#2563EB] transition-colors py-2">
-                  <Tag size={16} /> Deals{" "}
-                  <ChevronDown
-                    size={14}
-                    className="opacity-50 group-hover:rotate-180 transition-transform"
-                  />
-                </button>
-                <div className="absolute top-full left-0 pt-2 opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto transition-all duration-200 z-50">
-                  <div className="bg-white/90 backdrop-blur-xl rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.08)] border border-gray-100 p-2 w-48">
-                    <Link
-                      href="/deals"
-                      data-testid="nav-deals"
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-xl transition-colors"
-                    >
-                      All Deals
-                    </Link>
-                    <Link
-                      href="/deals?type=HOT"
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-xl transition-colors"
-                    >
-                      Hot Deals
-                    </Link>
-                    <Link href="/deal-finder" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-xl">Deal Finder</Link>
-                    <Link
-                      href="/coupons"
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-xl transition-colors"
-                    >
-                      Coupons
-                    </Link>
-                  </div>
-                </div>
-              </div>
+      <header className="sticky top-0 w-full z-50 bg-[#0f2942] text-white border-b border-[#1b3b5a] shadow-sm">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-5">
+          <div className="flex items-center justify-between gap-3 h-15">
+            {/* Left: Mobile Menu + Brand */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="lg:hidden w-10 h-10 flex items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 transition-colors"
+                aria-label="Toggle menu"
+              >
+                {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+              </button>
 
               <Link
-                href="/store"
-                className="flex items-center gap-1.5 text-gray-600 hover:text-[#2563EB] transition-colors"
+                href="/"
+                className="text-lg sm:text-xl font-black text-white tracking-tight flex items-center gap-2 shrink-0"
               >
-                <Store size={16} /> Stores
-              </Link>
-
-              <div className="relative group">
-                <button className="flex items-center gap-1.5 text-gray-600 hover:text-[#2563EB] transition-colors py-2">
-                  <Cpu size={16} /> Categories{" "}
-                  <ChevronDown
-                    size={14}
-                    className="opacity-50 group-hover:rotate-180 transition-transform"
-                  />
-                </button>
-                <div className="absolute top-full left-0 pt-2 opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto transition-all duration-200 z-50">
-                  <div className="bg-white/90 backdrop-blur-xl rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.08)] border border-gray-100 p-2 w-56 grid grid-cols-1 gap-1">
-                    {hardwareCategories.map((category) => (
-                      <Link
-                        key={category.slug}
-                        href={`/deals?category=${category.slug}`}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-xl transition-colors"
-                      >
-                        {getCategoryIcon(category.icon)} {category.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <Link
-                href="/blog"
-                className="flex items-center gap-1.5 text-gray-600 hover:text-[#2563EB] transition-colors"
-              >
-                <BookOpen size={16} /> Blog
-              </Link>
-
-              <Link
-                href="/quiz-answers"
-                className="flex items-center gap-1.5 text-gray-600 hover:text-[#2563EB] transition-colors"
-              >
-                <HelpCircle size={16} /> Quiz Answers
+                <Image
+                  src="/logo.png"
+                  alt="SmartNivad Logo"
+                  width={30}
+                  height={30}
+                  className="object-contain rounded bg-white p-0.5"
+                />
+                <span>SmartNivad</span>
               </Link>
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-1 sm:gap-3">
-              <button
-                onClick={() => setSearchOpen(true)}
-                className="group flex items-center justify-center gap-2 h-11 px-3 sm:px-4 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors border border-transparent hover:border-gray-200"
-                aria-label="Search"
-                data-testid="search-trigger"
+            {/* Center: Desktop Primary Links */}
+            <nav
+              aria-label="Primary Navigation"
+              className="hidden lg:flex items-center gap-3.5 xl:gap-5 text-[13px] font-semibold text-slate-100 shrink-0"
+            >
+              <Link
+                href="/deals?type=LIVE"
+                className="hover:text-[#ffcc24] transition-colors whitespace-nowrap"
               >
-                <Search
-                  size={20}
-                  className="group-hover:scale-110 transition-transform"
+                Live Deals
+              </Link>
+              <Link
+                href="/deals?type=HOT"
+                data-testid="nav-deals"
+                className="hover:text-[#ffcc24] transition-colors whitespace-nowrap"
+              >
+                Hot Deals
+              </Link>
+              <Link
+                href="/deal-finder"
+                className="hover:text-[#ffcc24] transition-colors whitespace-nowrap"
+              >
+                Deal Finder
+              </Link>
+              <Link
+                href="/coupons"
+                className="hover:text-[#ffcc24] transition-colors whitespace-nowrap"
+              >
+                Coupons
+              </Link>
+
+              {/* Stores Dropdown */}
+              <div className="relative group">
+                <Link
+                  href="/store"
+                  className="flex items-center gap-1 hover:text-[#ffcc24] transition-colors py-2 whitespace-nowrap"
+                >
+                  Stores <ChevronDown size={13} className="opacity-70" />
+                </Link>
+                <div className="absolute top-full left-0 pt-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity z-50">
+                  <div className="bg-white text-slate-900 rounded-lg shadow-lg border border-slate-200 p-2 w-52 grid gap-0.5">
+                    {navStores.map((s) => (
+                      <Link
+                        key={s.slug}
+                        href={`/store/${s.slug}`}
+                        className="px-3 py-1.5 text-xs font-medium rounded hover:bg-slate-100 hover:text-blue-700"
+                      >
+                        {s.name}
+                      </Link>
+                    ))}
+                    <Link
+                      href="/store"
+                      className="px-3 py-1.5 text-xs font-bold text-blue-700 border-t border-slate-100 mt-1"
+                    >
+                      All Stores →
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {/* Categories Dropdown */}
+              <div className="relative group">
+                <Link
+                  href="/category"
+                  className="flex items-center gap-1 hover:text-[#ffcc24] transition-colors py-2 whitespace-nowrap"
+                >
+                  Categories <ChevronDown size={13} className="opacity-70" />
+                </Link>
+                <div className="absolute top-full left-0 pt-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity z-50">
+                  <div className="bg-white text-slate-900 rounded-lg shadow-lg border border-slate-200 p-2 w-60 grid gap-0.5 max-h-80 overflow-y-auto">
+                    {navCategories.map((c) => (
+                      <Link
+                        key={c.slug}
+                        href={`/category/${c.slug}`}
+                        className="px-3 py-1.5 text-xs font-medium rounded hover:bg-slate-100 hover:text-blue-700"
+                      >
+                        {c.name}
+                      </Link>
+                    ))}
+                    <Link
+                      href="/category"
+                      className="px-3 py-1.5 text-xs font-bold text-blue-700 border-t border-slate-100 mt-1"
+                    >
+                      All Categories →
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              <Link
+                href="/sales"
+                className="hover:text-[#ffcc24] transition-colors whitespace-nowrap"
+              >
+                Sales
+              </Link>
+              <Link
+                href="/quiz-answers"
+                className="hover:text-[#ffcc24] transition-colors whitespace-nowrap"
+              >
+                Quiz
+              </Link>
+              <Link
+                href="/blog"
+                className="hover:text-[#ffcc24] transition-colors whitespace-nowrap"
+              >
+                Blog
+              </Link>
+            </nav>
+
+            {/* Right: Inline Search + Actions */}
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-1 lg:flex-initial justify-end">
+              <form
+                onSubmit={handleHeaderSearch}
+                className="hidden xl:flex items-center bg-white rounded-lg overflow-hidden border border-slate-300 w-48 2xl:w-64"
+              >
+                <input
+                  type="search"
+                  value={headerQuery}
+                  onChange={(e) => setHeaderQuery(e.target.value)}
+                  placeholder="Search deals, brands..."
+                  aria-label="Search deals"
+                  className="w-full px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
                 />
-                <span className="hidden sm:flex items-center text-xs font-semibold px-1.5 py-0.5 rounded-md bg-white border border-gray-200 shadow-sm text-gray-400">
-                  <span className="text-[10px] mr-0.5">⌘</span>K
-                </span>
+                <button
+                  type="submit"
+                  aria-label="Submit search"
+                  className="px-2.5 py-1.5 bg-[#ffcc24] text-slate-900 hover:bg-[#f5bd00] transition-colors"
+                >
+                  <Search size={15} />
+                </button>
+              </form>
+
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="w-10 h-10 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+                aria-label="Quick Search"
+                data-testid="search-trigger"
+                title="Quick Search (Ctrl+K)"
+              >
+                <Search size={18} />
               </button>
 
               <Link
                 href="/wishlist"
-                className="relative w-11 h-11 flex items-center justify-center rounded-xl text-gray-600 hover:bg-red-50 hover:text-red-500 transition-colors"
+                className="relative w-10 h-10 flex items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
                 aria-label="Wishlist"
               >
-                <Heart size={22} />
+                <Heart size={19} />
                 {totalSaved > 0 && (
-                  <span className="absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-sm ring-2 ring-white">
+                  <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
                     {totalSaved}
                   </span>
                 )}
               </Link>
 
+              <NotificationBell />
+
               <div className="relative">
                 {status === "loading" ? (
-                  <div className="w-11 h-11 rounded-xl bg-gray-100 animate-pulse"></div>
+                  <div className="w-10 h-10 rounded-lg bg-white/10 animate-pulse" />
                 ) : session ? (
                   <div ref={profileRef}>
                     <button
+                      type="button"
                       onClick={() => setProfileOpen(!profileOpen)}
-                      className="w-11 h-11 flex items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 text-[#2563EB] hover:bg-blue-100 transition-colors border border-blue-100"
+                      aria-label="Account menu"
+                      className="w-10 h-10 flex items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25 transition-colors"
                     >
-                      <UserCircle size={24} />
+                      <UserCircle size={20} />
                     </button>
 
                     {profileOpen && (
-                      <div className="absolute right-0 top-full mt-2 w-48 bg-white/90 backdrop-blur-xl rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.08)] border border-gray-100 py-2 z-50">
-                        <div className="px-4 py-2 border-b border-gray-100 mb-2">
-                          <p className="text-sm font-bold text-gray-900 truncate">
-                            {session.user?.name || "User"}
+                      <div className="absolute right-0 top-full mt-2 w-52 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-2 z-50">
+                        <div className="px-4 py-2 border-b border-slate-100 mb-1">
+                          <p className="text-sm font-bold truncate">
+                            {session.user?.name || "Member"}
                           </p>
-                          <p className="text-xs text-gray-500 truncate">
+                          <p className="text-xs text-slate-500 truncate">
                             {session.user?.email}
                           </p>
                         </div>
                         <Link
                           href="/dashboard"
-                          className="flex items-center gap-2 px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-700"
                         >
-                          <UserCircle size={18} /> My Dashboard
+                          <UserCircle size={16} /> My Dashboard
                         </Link>
-                        {session.user?.role === "ADMIN" && (
+                        <Link
+                          href="/profile"
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-700"
+                        >
+                          <Heart size={16} /> Saved &amp; Alerts
+                        </Link>
+                        {session.user?.role === "admin" && (
                           <Link
                             href="/secure-management-zone-8f3a9b2e7c1d4f6a5b8c9d0e2f1a4b7c6d9e8f3a2b1c4d7e6f9a8b5c2d1e4f3a"
-                            className="flex items-center gap-2 px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2 text-sm text-blue-700 font-semibold hover:bg-blue-50"
                           >
-                            <Store size={18} /> Admin Dashboard
+                            <Store size={16} /> Admin Panel
                           </Link>
                         )}
                         <button
+                          type="button"
                           onClick={() => signOut()}
-                          className="w-full flex items-center gap-2 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+                          className="w-full flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left border-t border-slate-100 mt-1"
                         >
-                          <LogOut size={18} /> Sign out
+                          <LogOut size={16} /> Sign out
                         </button>
                       </div>
                     )}
@@ -288,104 +352,142 @@ export function Navbar({ categories = [] }: NavbarProps) {
                 ) : (
                   <Link
                     href="/login"
-                    className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100 hover:text-[#2563EB] transition-colors"
+                    className="h-9 px-3 flex items-center justify-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors"
                     aria-label="Sign In"
-                    title="Sign In"
                   >
-                    <UserCircle size={24} />
+                    <UserCircle size={17} />
+                    <span className="hidden sm:inline">Sign In</span>
                   </Link>
                 )}
               </div>
-
-              {/* Mobile Menu Toggle */}
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="lg:hidden w-11 h-11 flex items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100 transition-colors"
-                aria-label="Toggle menu"
-              >
-                {mobileMenuOpen ? <X size={26} /> : <Menu size={26} />}
-              </button>
             </div>
           </div>
         </div>
-      </nav>
+      </header>
 
       <GlobalSearchModal
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
       />
 
-      {/* Mobile Menu */}
+      {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top))] z-40 bg-white/95 backdrop-blur-xl lg:hidden overflow-y-auto">
-          <div className="p-4 space-y-2">
-            <div className="py-2">
-              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 px-4">
-                Browse
-              </h3>
-              <Link
-                href="/deals"
-                onClick={() => setMobileMenuOpen(false)}
-                data-testid="nav-deals-mobile"
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-blue-50 font-medium"
+        <div className="fixed inset-0 top-[60px] z-40 bg-white text-slate-900 lg:hidden overflow-y-auto border-t border-slate-200">
+          <div className="p-4 space-y-4 pb-24">
+            <form onSubmit={handleHeaderSearch} className="flex gap-2">
+              <input
+                type="search"
+                value={headerQuery}
+                onChange={(e) => setHeaderQuery(e.target.value)}
+                placeholder="Search deals, brands, coupons..."
+                className="flex-1 rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2.5 rounded-lg bg-[#0f2942] text-white text-sm font-bold"
               >
-                <Tag size={18} className="text-blue-500" /> All Deals
-              </Link>
-              <Link
-                href="/deals?type=HOT"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-red-50 font-medium"
-              >
-                <Zap size={18} className="text-red-500" /> Hot Deals
-              </Link>
-              <Link href="/deal-finder" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-blue-50 font-medium"><Search size={18} className="text-blue-500" /> Deal Finder</Link>
-              <Link href="/coupons" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-blue-50 font-medium"><Tag size={18} className="text-blue-500" /> Coupons</Link>
-              <Link
-                href="/store"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-gray-50 font-medium"
-              >
-                <Store size={18} className="text-purple-500" /> Stores
-              </Link>
-            </div>
+                Search
+              </button>
+            </form>
 
-            <div className="py-2">
-              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 px-4">
-                Categories
+            <div>
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-2">
+                Deals &amp; Discovery
               </h3>
-              {hardwareCategories.map((category) => (
+              <div className="grid grid-cols-2 gap-2">
                 <Link
-                  key={category.slug}
-                  href={`/deals?category=${category.slug}`}
+                  href="/deals"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-gray-50 font-medium"
+                  data-testid="nav-deals-mobile"
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
                 >
-                  <span className="text-gray-400">
-                    {getCategoryIcon(category.icon)}
-                  </span>{" "}
-                  {category.name}
+                  <Tag size={16} className="text-blue-700" /> All Deals
                 </Link>
-              ))}
+                <Link
+                  href="/deals?type=LIVE"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
+                >
+                  <Zap size={16} className="text-emerald-600" /> Live Deals
+                </Link>
+                <Link
+                  href="/deals?type=HOT"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
+                >
+                  <Flame size={16} className="text-red-600" /> Hot Deals
+                </Link>
+                <Link
+                  href="/deal-finder"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
+                >
+                  <Search size={16} className="text-blue-700" /> Deal Finder
+                </Link>
+                <Link
+                  href="/coupons"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
+                >
+                  <Tag size={16} className="text-amber-600" /> Coupons
+                </Link>
+                <Link
+                  href="/sales"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
+                >
+                  <Calendar size={16} className="text-purple-600" /> Sale Events
+                </Link>
+                <Link
+                  href="/store"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
+                >
+                  <Store size={16} className="text-slate-700" /> Stores
+                </Link>
+                <Link
+                  href="/category"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold"
+                >
+                  <Grid size={16} className="text-slate-700" /> Categories
+                </Link>
+              </div>
             </div>
 
-            <div className="py-2">
-              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 px-4">
-                More
+            <div>
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-2">
+                Content &amp; Account
               </h3>
-              <Link
-                href="/blog"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-gray-50 font-medium"
-              >
-                <BookOpen size={18} className="text-cyan-500" /> Blog
-              </Link>
-              <Link
-                href="/quiz-answers"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-gray-50 font-medium"
-              >
-                <HelpCircle size={18} className="text-amber-500" /> Quiz Answers
-              </Link>
+              <div className="space-y-1">
+                <Link
+                  href="/quiz-answers"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-sm font-medium"
+                >
+                  <HelpCircle size={17} className="text-amber-600" /> Quiz
+                  Answers
+                </Link>
+                <Link
+                  href="/blog"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-sm font-medium"
+                >
+                  <BookOpen size={17} className="text-blue-700" /> Blog &amp;
+                  Guides
+                </Link>
+                {!session && (
+                  <div className="flex gap-2 pt-2">
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex-1 text-center py-2.5 rounded-lg bg-[#0f2942] text-white text-sm font-bold"
+                    >
+                      Log In / Sign Up
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
