@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getHotDeals, getLiveDeals, getCouponsPreview, getCategories } from "@/lib/data";
+import { getDeals, getCouponsPreview, getCategories } from "@/lib/data";
 import { DealsMagnetFeed } from "@/components/sections/DealsMagnetFeed";
 
 export const dynamic = "force-dynamic";
@@ -9,19 +9,11 @@ export const metadata = {
 };
 
 export default async function MarketplacePage() {
-  const [hot, live, coupons, categories] = await Promise.all([
-    getHotDeals(),
-    getLiveDeals(),
+  const [deals, coupons, categories] = await Promise.all([
+    getDeals(200),
     getCouponsPreview(),
     getCategories(),
   ]);
-  const merged = [...hot, ...live];
-  const seen = new Set<string>();
-  const deals = merged.filter((item) => {
-    if (seen.has(item.id)) return false;
-    seen.add(item.id);
-    return true;
-  });
   return (
     <div className="min-h-screen bg-[#f7f8fa] text-[#202735]">
       <div className="bg-[#0b2447] text-white text-center text-xs sm:text-sm py-2 px-4">
