@@ -39,7 +39,7 @@ export function Navbar({ categories = [] }: NavbarProps) {
   const profileRef = useRef<HTMLDivElement>(null);
   const { data: session, status } = useSession();
   const hardwareCategories = categories.length
-    ? categories.slice(0, 4)
+    ? categories.slice(0, 12)
     : [
         { slug: "laptops", name: "Laptops", icon: "Laptop" },
         { slug: "smartphones", name: "Smartphones", icon: "Smartphone" },
@@ -154,6 +154,7 @@ export function Navbar({ categories = [] }: NavbarProps) {
                     >
                       Hot Deals
                     </Link>
+                    <Link href="/deal-finder" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-xl">Deal Finder</Link>
                     <Link
                       href="/coupons"
                       className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-xl transition-colors"
@@ -173,7 +174,7 @@ export function Navbar({ categories = [] }: NavbarProps) {
 
               <div className="relative group">
                 <button className="flex items-center gap-1.5 text-gray-600 hover:text-[#2563EB] transition-colors py-2">
-                  <Cpu size={16} /> Hardware{" "}
+                  <Cpu size={16} /> Categories{" "}
                   <ChevronDown
                     size={14}
                     className="opacity-50 group-hover:rotate-180 transition-transform"
@@ -337,6 +338,8 @@ export function Navbar({ categories = [] }: NavbarProps) {
               >
                 <Zap size={18} className="text-red-500" /> Hot Deals
               </Link>
+              <Link href="/deal-finder" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-blue-50 font-medium"><Search size={18} className="text-blue-500" /> Deal Finder</Link>
+              <Link href="/coupons" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-900 hover:bg-blue-50 font-medium"><Tag size={18} className="text-blue-500" /> Coupons</Link>
               <Link
                 href="/store"
                 onClick={() => setMobileMenuOpen(false)}
@@ -350,7 +353,7 @@ export function Navbar({ categories = [] }: NavbarProps) {
               <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 px-4">
                 Categories
               </h3>
-              {hardwareCategories.slice(0, 2).map((category) => (
+              {hardwareCategories.map((category) => (
                 <Link
                   key={category.slug}
                   href={`/deals?category=${category.slug}`}
