@@ -22,23 +22,20 @@ const providers: NextAuthOptions["providers"] = [
         where: { email: credentials.email },
       });
 
-      if (dbAdmin) {
-        // If admin has a hashed password in DB, verify it
-        if (dbAdmin.password) {
-          const valid = await bcrypt.compare(
-            credentials.password,
-            dbAdmin.password,
-          );
-          if (valid) {
-            return {
-              id: dbAdmin.id,
-              name: dbAdmin.name || "Admin",
-              email: dbAdmin.email,
-              role: "admin",
-            };
-          }
-          return null;
+      if (dbAdmin && dbAdmin.password) {
+        const valid = await bcrypt.compare(
+          credentials.password,
+          dbAdmin.password,
+        );
+        if (valid) {
+          return {
+            id: dbAdmin.id,
+            name: dbAdmin.name || "Admin",
+            email: dbAdmin.email,
+            role: "admin",
+          };
         }
+        return null;
       }
 
       // Fallback for default Super Admin via Environment Variables
@@ -55,6 +52,27 @@ const providers: NextAuthOptions["providers"] = [
             name: "Super Admin",
             email: superAdminEmail,
             role: "admin",
+          };
+        }
+        return null;
+      }
+
+      // Public User Credentials Login
+      const dbUser = await prisma.user.findUnique({
+        where: { email: credentials.email.toLowerCase().trim() },
+      });
+
+      if (dbUser && dbUser.password) {
+        const valid = await bcrypt.compare(
+          credentials.password,
+          dbUser.password,
+        );
+        if (valid) {
+          return {
+            id: dbUser.id,
+            name: dbUser.name || "Member",
+            email: dbUser.email,
+            role: dbUser.role === "ADMIN" ? "admin" : "user",
           };
         }
       }
@@ -90,27 +108,29 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       if (!user.email) return "/access-denied";
 
-      // If logging in via Credentials (Admin)
+      // If logging in via Credentials
       if (account?.provider === "credentials") {
         if (user.id === "1") return true;
-        const adminUser = await prisma.admin.findUnique({
-          where: { email: user.email },
+        if ((user as { role?: string }).role === "admin") {
+          const adminUser = await prisma.admin.findUnique({
+            where: { email: user.email },
+          });
+          if (adminUser) return true;
+        }
+        const publicUser = await prisma.user.findUnique({
+          where: { email: user.email.toLowerCase().trim() },
         });
-        if (adminUser) return true;
+        if (publicUser) return true;
         return "/access-denied";
       }
 
       // If logging in via Google (Public User)
       return true;
     },
-    async jwt({ token, user, account }) {
+    async jwt({ token, user }) {
       if (user) {
-        // If it's credentials, they are an admin. Otherwise normal user.
-        if (account?.provider === "credentials") {
-          token.role = "admin";
-        } else {
-          token.role = "user";
-        }
+        const uRole = (user as { role?: string }).role;
+        token.role = uRole === "admin" ? "admin" : "user";
         token.id = user.id;
       }
       return token;

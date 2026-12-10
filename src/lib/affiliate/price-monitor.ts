@@ -222,6 +222,33 @@ export async function runPriceMonitoring(
                   capturedAt: now,
                 },
               });
+
+              // Trigger active price drop alerts if price dropped to or below target
+              if (verifiedNewPrice! < deal.currentPrice) {
+                const matchingAlerts = await tx.priceAlert.findMany({
+                  where: {
+                    dealId: deal.id,
+                    isActive: true,
+                    targetPrice: { gte: verifiedNewPrice! },
+                  },
+                });
+
+                if (matchingAlerts.length > 0) {
+                  await tx.notification.createMany({
+                    data: matchingAlerts.map((alert) => ({
+                      userId: alert.userId,
+                      title: `Price Drop: ${deal.title.slice(0, 60)}`,
+                      message: `Dropped to ₹${verifiedNewPrice!.toLocaleString("en-IN")} (your target: ₹${alert.targetPrice.toLocaleString("en-IN")}).`,
+                      link: `/product/${deal.slug}`,
+                    })),
+                  });
+
+                  await tx.priceAlert.updateMany({
+                    where: { id: { in: matchingAlerts.map((a) => a.id) } },
+                    data: { isActive: false, triggeredAt: now },
+                  });
+                }
+              }
             });
 
             status = "PriceUpdated";

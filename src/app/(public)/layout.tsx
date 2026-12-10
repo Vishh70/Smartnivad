@@ -1,171 +1,201 @@
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { BottomNav } from "@/components/layout/BottomNav";
-import dynamic from "next/dynamic";
-import { getCategories } from "@/lib/data";
-
-const AiAssistant = dynamic(() =>
-  import("@/components/ui/AiAssistant").then((mod) => mod.AiAssistant),
-);
+import { getCategories, getStores } from "@/lib/data";
 
 function Footer() {
   return (
-    <footer className="bg-white border-t border-[#ECECEC] pt-[60px] pb-24 md:pb-[60px] mt-auto relative z-10">
-      <div className="max-w-7xl mx-auto px-5">
-        {/* Brand Section */}
-        <div className="max-w-[280px] mx-auto flex flex-col items-center text-center">
-          <h3 className="text-[30px] font-[700] text-gray-900 flex items-center justify-center gap-2">
-            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center text-white text-sm">
-              SN
-            </span>
-            SmartNivad<span className="text-blue-600">.</span>
-          </h3>
-          <p className="mt-[10px] text-[15px] text-[#6B7280] leading-[1.7]">
-            Discover AI-powered tech deals.
-            <br />
-            We analyse thousands of products daily
-            <br />
-            to help you buy smarter.
+    <footer className="bg-[#0f2942] text-slate-200 border-t border-[#1b3b5a] pt-10 pb-24 lg:pb-10 mt-auto relative z-10">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 pb-8 border-b border-white/10">
+          {/* Brand Column */}
+          <div className="col-span-2 sm:col-span-1">
+            <Link
+              href="/"
+              className="text-xl font-black text-white inline-flex items-center gap-2 mb-2"
+            >
+              <span className="w-7 h-7 rounded bg-[#ffcc24] text-slate-900 flex items-center justify-center text-xs font-black">
+                SN
+              </span>
+              SmartNivad
+            </Link>
+            <p className="text-xs text-slate-300 leading-relaxed mb-4">
+              Deals, discounts, verified coupons and price tracking across
+              India&apos;s trusted online stores.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="https://t.me/SmartNivad"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/30 text-xs font-semibold hover:bg-sky-500/30"
+              >
+                Telegram
+              </a>
+              <a
+                href="https://www.instagram.com/smartnivad?igsh=MW1ldnFwNXVlczh0OQ=="
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded bg-pink-500/20 text-pink-200 border border-pink-400/30 text-xs font-semibold hover:bg-pink-500/30"
+              >
+                Instagram
+              </a>
+            </div>
+          </div>
+
+          {/* Deals & Tools */}
+          <div>
+            <h2 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
+              Deals &amp; Tools
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-300">
+              <li>
+                <Link href="/deals?type=LIVE" className="hover:text-white">
+                  Live Deals
+                </Link>
+              </li>
+              <li>
+                <Link href="/deals?type=HOT" className="hover:text-white">
+                  Hot Deals
+                </Link>
+              </li>
+              <li>
+                <Link href="/deal-finder" className="hover:text-white">
+                  Deal Finder
+                </Link>
+              </li>
+              <li>
+                <Link href="/coupons" className="hover:text-white">
+                  Coupons
+                </Link>
+              </li>
+              <li>
+                <Link href="/sales" className="hover:text-white">
+                  Sale Events
+                </Link>
+              </li>
+              <li>
+                <Link href="/quiz-answers" className="hover:text-white">
+                  Quiz Answers
+                </Link>
+              </li>
+              <li>
+                <Link href="/guides" className="hover:text-white">
+                  Buying Guides
+                </Link>
+              </li>
+              <li>
+                <Link href="/compare" className="hover:text-white">
+                  Compare Products
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Popular Stores & Categories */}
+          <div>
+            <h2 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
+              Popular Stores
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-300">
+              <li>
+                <Link href="/store/amazon" className="hover:text-white">
+                  Amazon Offers
+                </Link>
+              </li>
+              <li>
+                <Link href="/store/flipkart" className="hover:text-white">
+                  Flipkart Offers
+                </Link>
+              </li>
+              <li>
+                <Link href="/store/myntra" className="hover:text-white">
+                  Myntra Deals
+                </Link>
+              </li>
+              <li>
+                <Link href="/store/ajio" className="hover:text-white">
+                  AJIO Deals
+                </Link>
+              </li>
+              <li>
+                <Link href="/store/croma" className="hover:text-white">
+                  Croma Deals
+                </Link>
+              </li>
+              <li>
+                <Link href="/store" className="hover:text-white font-semibold">
+                  All Stores →
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/category"
+                  className="hover:text-white font-semibold"
+                >
+                  All Categories →
+                </Link>
+              </li>
+              <li>
+                <Link href="/brand" className="hover:text-white font-semibold">
+                  All Brands →
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Company & Legal */}
+          <div>
+            <h2 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
+              Information
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-300">
+              <li>
+                <Link href="/about" className="hover:text-white">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-white">
+                  Contact Us
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className="hover:text-white">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-white">
+                  Terms &amp; Conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/affiliate-disclosure" className="hover:text-white">
+                  Affiliate Disclosure
+                </Link>
+              </li>
+              <li>
+                <Link href="/disclaimer" className="hover:text-white">
+                  Disclaimer
+                </Link>
+              </li>
+              <li>
+                <Link href="/sitemap-directory" className="hover:text-white">
+                  Site Navigation
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-300 text-center sm:text-left">
+          <p>
+            Affiliate Disclosure: As an Amazon Associate and partner with
+            leading retailers, SmartNivad may earn a commission on qualifying
+            purchases at no extra cost to you.
           </p>
-        </div>
-
-        {/* Social Buttons */}
-        <div className="flex justify-center gap-[12px] mt-[28px]">
-          <a
-            href="https://www.instagram.com/smartnivad?igsh=MW1ldnFwNXVlczh0OQ=="
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-[48%] max-w-[160px] h-[46px] rounded-[999px] flex items-center justify-center gap-2 bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] text-white font-[600] text-sm shadow-[0_8px_20px_rgba(0,0,0,.05)] hover:-translate-y-[2px] hover:scale-[1.02] transition-all duration-[0.25s]"
-          >
-            📸 Instagram
-          </a>
-          <a
-            href="https://t.me/SmartNivad"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-[48%] max-w-[160px] h-[46px] rounded-[999px] flex items-center justify-center gap-2 bg-[#1DA1F2]/10 text-[#1DA1F2] font-[600] text-sm shadow-[0_8px_20px_rgba(0,0,0,.05)] hover:-translate-y-[2px] hover:scale-[1.02] transition-all duration-[0.25s]"
-          >
-            ✈️ Telegram
-          </a>
-        </div>
-
-        {/* Divider */}
-        <div className="mt-[28px] mb-[20px] border-t border-[#ECECEC]" />
-
-        {/* Footer Links (Two Column Grid) */}
-        <div className="grid grid-cols-2 gap-x-[40px] gap-y-[28px] max-w-sm mx-auto sm:max-w-none sm:grid-cols-3 sm:gap-x-10">
-          <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
-            <h4 className="text-[12px] font-[700] text-[#9CA3AF] mb-[12px] uppercase tracking-[2px]">
-              Deals
-            </h4>
-            <div className="flex flex-col gap-[12px]">
-              <Link
-                href="/deals"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                All Deals
-              </Link>
-              <Link
-                href="/deals?type=HOT"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Hot Deals
-              </Link>
-              <Link
-                href="/coupons"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Coupons
-              </Link>
-              <Link
-                href="/compare"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Compare
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
-            <h4 className="text-[12px] font-[700] text-[#9CA3AF] mb-[12px] uppercase tracking-[2px]">
-              Content
-            </h4>
-            <div className="flex flex-col gap-[12px]">
-              <Link
-                href="/blog"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Blog
-              </Link>
-              <Link
-                href="/quiz-answers"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Quiz
-              </Link>
-              <Link
-                href="/store"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Stores
-              </Link>
-              <Link
-                href="/brand"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Brands
-              </Link>
-            </div>
-          </div>
-
-          <div className="col-span-2 sm:col-span-1 flex flex-col items-center sm:items-start text-center sm:text-left mt-2 sm:mt-0">
-            <h4 className="text-[12px] font-[700] text-[#9CA3AF] mb-[12px] uppercase tracking-[2px]">
-              Legal
-            </h4>
-            <div className="flex flex-col gap-[12px]">
-              <Link
-                href="/about"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                About
-              </Link>
-              <Link
-                href="/contact"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Contact
-              </Link>
-              <Link
-                href="/privacy"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Privacy
-              </Link>
-              <Link
-                href="/terms"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Terms
-              </Link>
-              <Link
-                href="/disclaimer"
-                className="text-[16px] font-[500] text-[#374151] hover:text-blue-500 hover:translate-x-[4px] transition-all duration-[0.2s]"
-              >
-                Disclaimer
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div className="mt-[28px] mb-[20px] border-t border-[#ECECEC]" />
-
-        <div className="flex flex-col items-center text-center">
-          <p className="text-[13px] text-[#9CA3AF] max-w-[300px] leading-tight mx-auto">
-            As an Amazon Associate and affiliate partner, we earn from
-            qualifying purchases.
-          </p>
-          <p className="mt-[10px] text-[13px] text-[#9CA3AF]">
+          <p className="shrink-0">
             &copy; {new Date().getFullYear()} SmartNivad. All rights reserved.
           </p>
         </div>
@@ -179,15 +209,17 @@ export default async function PublicLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const categories = await getCategories();
+  const [categories, stores] = await Promise.all([
+    getCategories(),
+    getStores(),
+  ]);
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden">
-      <Navbar categories={categories} />
-      <main className="flex-1 w-full relative z-10">{children}</main>
+    <div className="min-h-screen flex flex-col bg-[#f6f8fb] text-slate-900">
+      <Navbar categories={categories} stores={stores} />
+      <main className="flex-1 w-full">{children}</main>
       <Footer />
       <BottomNav />
-      <AiAssistant />
     </div>
   );
 }
