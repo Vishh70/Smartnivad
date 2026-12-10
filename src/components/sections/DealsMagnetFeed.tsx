@@ -13,12 +13,17 @@ type Deal = {
   currentPrice: number;
   originalPrice: number;
   discount: number;
+  dealType: string;
+  postedLabel: string;
+  isPriceStale: boolean;
+  brand?: {name:string} | null;
   store?: { name: string } | null;
   category?: { name: string } | null;
 };
 type Category = { id: string; name: string; slug: string };
 
 export function DealsMagnetFeed({ deals, categories }: { deals: Deal[]; categories: Category[] }) {
+  const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("latest");
@@ -27,7 +32,8 @@ export function DealsMagnetFeed({ deals, categories }: { deals: Deal[]; categori
   const visible = useMemo(() => {
     const words = query.trim().toLowerCase();
     const filtered = deals.filter(d =>
-      (!words || [d.title, d.store?.name, d.category?.name].some(s => s?.toLowerCase().includes(words))) &&
+      (tab === "all" || d.dealType === tab) &&
+      (!words || [d.title, d.store?.name, d.category?.name, d.brand?.name].some(s => s?.toLowerCase().includes(words))) &&
       (category === "all" || d.category?.name?.toLowerCase() === category.toLowerCase()) &&
       (Number(d.discount) || 0) >= minDiscount
     );
@@ -35,7 +41,7 @@ export function DealsMagnetFeed({ deals, categories }: { deals: Deal[]; categori
     if (sort === "price-low") return [...filtered].sort((a,b) => a.currentPrice-b.currentPrice);
     if (sort === "price-high") return [...filtered].sort((a,b) => b.currentPrice-a.currentPrice);
     return filtered;
-  }, [deals, query, category, sort, minDiscount]);
+  }, [deals, query, category, sort, minDiscount, tab]);
   const inr = (n: number) => "₹" + Number(n).toLocaleString("en-IN");
 
   return (
@@ -54,10 +60,11 @@ export function DealsMagnetFeed({ deals, categories }: { deals: Deal[]; categori
         </select>
         <label htmlFor="sn-discount" className="text-xs font-semibold text-slate-600">Minimum Discount: {minDiscount}%</label>
         <input id="sn-discount" type="range" min="0" max="90" step="10" value={minDiscount} onChange={e=>setMinDiscount(Number(e.target.value))} className="w-full accent-blue-700 mt-3 mb-4"/>
-        <button type="button" onClick={()=>{setQuery("");setCategory("all");setMinDiscount(0);setSort("latest");setLimit(24);}} className="text-blue-700 text-sm font-semibold underline">Clear filters</button>
+        <button type="button" onClick={()=>{setTab("all");setQuery("");setCategory("all");setMinDiscount(0);setSort("latest");setLimit(24);}} className="text-blue-700 text-sm font-semibold underline">Clear filters</button>
         <div className="mt-6 pt-4 border-t border-slate-100">
           <div className="text-sm font-bold mb-2">Quick Links</div>
           <nav className="flex flex-col gap-2 text-sm text-slate-600">
+            <Link href="/deal-finder" className="hover:text-blue-700 font-semibold">Advanced Deal Finder →</Link>
             <Link href="/deals?type=HOT" className="hover:text-blue-700">🔥 Hot Deals</Link>
             <Link href="/coupons" className="hover:text-blue-700">🎟️ Coupons</Link>
             <Link href="/store" className="hover:text-blue-700">🏬 All Stores</Link>
@@ -65,8 +72,9 @@ export function DealsMagnetFeed({ deals, categories }: { deals: Deal[]; categori
         </div>
       </aside>
       <div className="min-w-0">
+        <div className="flex flex-wrap gap-2 mb-3" aria-label="Deal type">{[["all","Latest Deals"],["LIVE","Live Deals"],["HOT","Hot Deals"]].map(([value,label])=><button type="button" key={value} aria-pressed={tab===value} onClick={()=>{setTab(value);setLimit(24);}} className={"px-4 py-2 rounded-md border text-sm font-semibold "+(tab===value?"bg-blue-700 text-white border-blue-700":"bg-white border-slate-200 text-slate-700")}>{label}</button>)}<Link href="/coupons" className="px-4 py-2 rounded-md border bg-white border-slate-200 text-sm font-semibold">Coupons</Link></div>
         <div className="bg-white border border-slate-200 rounded-xl mb-4 px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-          <div><h2 className="font-extrabold text-lg">Today's Top Deals</h2><p className="text-xs text-slate-500">{visible.length} deals found</p></div>
+          <div><h2 className="font-extrabold text-lg">Today's Top Deals</h2><p className="text-xs text-slate-500">{visible.length} matches in recent feed</p></div>
           <label className="flex items-center gap-2 text-sm text-slate-600"><ArrowUpDown size={15}/><span className="sr-only sm:not-sr-only">Sort:</span>
             <select aria-label="Sort deals" value={sort} onChange={e=>setSort(e.target.value)} className="bg-white border border-slate-200 rounded px-2 py-2 text-sm">
               <option value="latest">Latest</option><option value="discount">Highest Discount</option>
@@ -85,13 +93,14 @@ export function DealsMagnetFeed({ deals, categories }: { deals: Deal[]; categori
                     {deal.discount > 0 && <span className="absolute top-2 left-2 bg-[#e53333] text-white text-xs font-bold rounded px-2 py-1">{Math.round(deal.discount)}% OFF</span>}
                   </Link>
                   <div className="p-3 flex flex-col flex-1">
-                    <p className="text-[11px] text-blue-700 font-semibold truncate mb-1">{deal.store?.name || "Online deal"}</p>
+                    <p className="text-[11px] text-blue-700 font-semibold truncate mb-1">{deal.store?.name || "Online deal"} · {deal.postedLabel}</p>
                     <Link href={`/product/${deal.slug}`} className="text-[13px] font-semibold text-slate-800 leading-[1.45] line-clamp-2 min-h-[38px] hover:text-blue-700">{deal.title}</Link>
                     <div className="mt-auto pt-3">
                       <div className="flex flex-wrap items-baseline gap-1.5">
                         <strong className="text-lg text-slate-900">{inr(deal.currentPrice)}</strong>
                         {deal.originalPrice > deal.currentPrice && <del className="text-xs text-slate-400">{inr(deal.originalPrice)}</del>}
                       </div>
+                      {deal.isPriceStale && <p className="text-xs text-amber-700">Price needs rechecking</p>}
                       <Link href={`/product/${deal.slug}`} className="mt-3 bg-[#ffcc24] hover:bg-[#efbb16] text-slate-900 rounded-md py-2.5 block text-center text-sm font-extrabold">View Deal →</Link>
                     </div>
                   </div>
