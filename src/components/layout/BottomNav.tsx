@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Tag, Tags, Cpu, Heart } from "lucide-react";
+import { Home, Tag, Tags, Search, Heart } from "lucide-react";
 import { useWishlist } from "@/context/WishlistContext";
 
 export function BottomNav() {
@@ -14,7 +14,7 @@ export function BottomNav() {
     { href: "/deals", label: "Deals", icon: Tag },
     { href: "/wishlist", label: "Wishlist", icon: Heart },
     { href: "/coupons", label: "Coupons", icon: Tags },
-    { href: "/compare", label: "Compare", icon: Cpu },
+    { href: "/deal-finder", label: "Finder", icon: Search },
   ];
 
   return (
