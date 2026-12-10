@@ -219,23 +219,35 @@ export function DealsMagnetFeed({
           <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
             Quick Tools
           </div>
-          <nav className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+          <nav className="flex flex-col gap-0.5 text-xs font-semibold text-slate-700">
             <Link
               href="/deal-finder"
-              className="hover:text-blue-700 text-blue-700"
+              className="hover:text-blue-700 text-blue-700 py-1.5 min-h-[28px] inline-flex items-center"
             >
               Advanced Deal Finder →
             </Link>
-            <Link href="/deals?type=HOT" className="hover:text-blue-700">
+            <Link
+              href="/deals?type=HOT"
+              className="hover:text-blue-700 py-1.5 min-h-[28px] inline-flex items-center"
+            >
               Hot Deals Feed
             </Link>
-            <Link href="/coupons" className="hover:text-blue-700">
+            <Link
+              href="/coupons"
+              className="hover:text-blue-700 py-1.5 min-h-[28px] inline-flex items-center"
+            >
               Verified Coupons
             </Link>
-            <Link href="/sales" className="hover:text-blue-700">
+            <Link
+              href="/sales"
+              className="hover:text-blue-700 py-1.5 min-h-[28px] inline-flex items-center"
+            >
               Upcoming Sale Events
             </Link>
-            <Link href="/store" className="hover:text-blue-700">
+            <Link
+              href="/store"
+              className="hover:text-blue-700 py-1.5 min-h-[28px] inline-flex items-center"
+            >
               Shop by Store
             </Link>
           </nav>
@@ -278,7 +290,7 @@ export function DealsMagnetFeed({
             <h2 className="font-bold text-base sm:text-lg text-slate-900">
               Today&apos;s Top Deals
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               {visible.length} active deal{visible.length !== 1 ? "s" : ""}{" "}
               shown
             </p>
@@ -305,8 +317,8 @@ export function DealsMagnetFeed({
         {visible.length > 0 ? (
           <>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-              {visible.slice(0, limit).map((deal) => (
-                <ProductCard key={deal.id} product={deal} />
+              {visible.slice(0, limit).map((deal, idx) => (
+                <ProductCard key={deal.id} product={deal} priority={idx < 2} />
               ))}
             </div>
             {visible.length > limit && (

@@ -1,7 +1,8 @@
+import { cache } from "react";
 import { prisma } from "./prisma";
 import { Prisma, PublishStatus, DealType } from "@prisma/client";
 
-export async function getCategories() {
+export const getCategories = cache(async function getCategories() {
   try {
     return await prisma.category.findMany({
       orderBy: { name: "asc" },
@@ -10,9 +11,9 @@ export async function getCategories() {
     console.error("[getCategories] DB unreachable:", err);
     return [];
   }
-}
+});
 
-export async function getStores() {
+export const getStores = cache(async function getStores() {
   try {
     return await prisma.store.findMany({
       orderBy: { name: "asc" },
@@ -21,7 +22,7 @@ export async function getStores() {
     console.error("[getStores] DB unreachable:", err);
     return [];
   }
-}
+});
 
 export async function getBrands() {
   try {

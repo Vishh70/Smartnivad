@@ -1,5 +1,169 @@
--- Additive migration: DealsMagnet-style marketplace expansion
--- Safe for existing production data: only ADDs nullable/defaulted columns, tables, and indexes.
+-- Additive & Idempotent Migration: DealsMagnet-style marketplace expansion + baseline sync
+-- Safe for existing production data: preserves all tables/columns/rows, adds missing tables, columns, indexes & guarded FKs.
+
+-- CreateEnum (guarded)
+DO $$ BEGIN
+    CREATE TYPE "SocialPlatform" AS ENUM ('TELEGRAM', 'INSTAGRAM', 'FACEBOOK', 'TWITTER', 'LINKEDIN', 'WHATSAPP', 'DISCORD', 'PINTEREST');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "PostStatus" AS ENUM ('PENDING', 'POSTING', 'SUCCESS', 'FAILED', 'FAILED_PERMANENT');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+-- Ensure historical Auth / User / Social / Platform tables exist if prior DB skipped migration history
+CREATE TABLE IF NOT EXISTS "User" (
+    "id" TEXT NOT NULL,
+    "name" TEXT,
+    "email" TEXT,
+    "emailVerified" TIMESTAMP(3),
+    "image" TEXT,
+    "password" TEXT,
+    "role" "Role" NOT NULL DEFAULT 'USER',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "User_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "Account" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "type" TEXT NOT NULL,
+    "provider" TEXT NOT NULL,
+    "providerAccountId" TEXT NOT NULL,
+    "refresh_token" TEXT,
+    "access_token" TEXT,
+    "expires_at" INTEGER,
+    "token_type" TEXT,
+    "scope" TEXT,
+    "id_token" TEXT,
+    "session_state" TEXT,
+    CONSTRAINT "Account_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "Session" (
+    "id" TEXT NOT NULL,
+    "sessionToken" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "expires" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "VerificationToken" (
+    "identifier" TEXT NOT NULL,
+    "token" TEXT NOT NULL,
+    "expires" TIMESTAMP(3) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "WishlistFolder" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "isPublic" BOOLEAN NOT NULL DEFAULT false,
+    "slug" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "WishlistFolder_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "Notification" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "message" TEXT NOT NULL,
+    "link" TEXT,
+    "read" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "AutomationLog" (
+    "id" TEXT NOT NULL,
+    "dealId" TEXT NOT NULL,
+    "store" TEXT NOT NULL,
+    "status" TEXT NOT NULL,
+    "oldPrice" DOUBLE PRECISION,
+    "newPrice" DOUBLE PRECISION,
+    "duration" DOUBLE PRECISION,
+    "checkedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "errorMessage" TEXT,
+    CONSTRAINT "AutomationLog_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "ViewHistory" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "dealId" TEXT NOT NULL,
+    "viewedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "ViewHistory_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "ComparisonSEO" (
+    "id" TEXT NOT NULL,
+    "slug" TEXT NOT NULL,
+    "product1Id" TEXT NOT NULL,
+    "product2Id" TEXT NOT NULL,
+    "aiResult" JSONB NOT NULL,
+    "winnerId" TEXT,
+    "seoTitle" TEXT,
+    "seoDesc" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "ComparisonSEO_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "PlatformSetting" (
+    "id" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "PlatformSetting_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "SocialPostQueue" (
+    "id" TEXT NOT NULL,
+    "dealId" TEXT NOT NULL,
+    "platform" "SocialPlatform" NOT NULL,
+    "status" "PostStatus" NOT NULL DEFAULT 'PENDING',
+    "retryCount" INTEGER NOT NULL DEFAULT 0,
+    "errorMessage" TEXT,
+    "scheduledAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "postedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "SocialPostQueue_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "SocialLog" (
+    "id" TEXT NOT NULL,
+    "platform" "SocialPlatform" NOT NULL,
+    "dealId" TEXT NOT NULL,
+    "status" "PostStatus" NOT NULL,
+    "request" JSONB,
+    "response" JSONB,
+    "error" TEXT,
+    "durationMs" INTEGER,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "SocialLog_pkey" PRIMARY KEY ("id")
+);
+
+-- AlterTable: Admin
+ALTER TABLE "Admin" ADD COLUMN IF NOT EXISTS "password" TEXT;
+
+-- AlterTable: WishlistItem (additive + relax legacy sessionId NOT NULL if present)
+ALTER TABLE "WishlistItem" ADD COLUMN IF NOT EXISTS "folderId" TEXT;
+ALTER TABLE "WishlistItem" ADD COLUMN IF NOT EXISTS "userId" TEXT;
+DO $$ BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'WishlistItem' AND column_name = 'sessionId'
+    ) THEN
+        ALTER TABLE "WishlistItem" ALTER COLUMN "sessionId" DROP NOT NULL;
+    END IF;
+END $$;
 
 -- AlterTable: Deal
 ALTER TABLE "Deal" ADD COLUMN IF NOT EXISTS "specifications" JSONB;
@@ -33,7 +197,6 @@ CREATE TABLE IF NOT EXISTS "SaleEvent" (
     "seoDesc" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-
     CONSTRAINT "SaleEvent_pkey" PRIMARY KEY ("id")
 );
 
@@ -47,7 +210,6 @@ CREATE TABLE IF NOT EXISTS "PriceAlert" (
     "triggeredAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-
     CONSTRAINT "PriceAlert_pkey" PRIMARY KEY ("id")
 );
 
@@ -63,7 +225,6 @@ CREATE TABLE IF NOT EXISTS "AffiliateLink" (
     "notes" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-
     CONSTRAINT "AffiliateLink_pkey" PRIMARY KEY ("id")
 );
 
@@ -76,7 +237,6 @@ CREATE TABLE IF NOT EXISTS "ContactMessage" (
     "message" TEXT NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'NEW',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT "ContactMessage_pkey" PRIMARY KEY ("id")
 );
 
@@ -89,7 +249,6 @@ CREATE TABLE IF NOT EXISTS "AdminAuditLog" (
     "entityId" TEXT,
     "details" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT "AdminAuditLog_pkey" PRIMARY KEY ("id")
 );
 
@@ -106,11 +265,38 @@ CREATE TABLE IF NOT EXISTS "NotificationPreference" (
     "pushSubscription" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-
     CONSTRAINT "NotificationPreference_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
+CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email");
+CREATE UNIQUE INDEX IF NOT EXISTS "Account_provider_providerAccountId_key" ON "Account"("provider", "providerAccountId");
+CREATE UNIQUE INDEX IF NOT EXISTS "Session_sessionToken_key" ON "Session"("sessionToken");
+CREATE UNIQUE INDEX IF NOT EXISTS "VerificationToken_token_key" ON "VerificationToken"("token");
+CREATE UNIQUE INDEX IF NOT EXISTS "VerificationToken_identifier_token_key" ON "VerificationToken"("identifier", "token");
+CREATE UNIQUE INDEX IF NOT EXISTS "WishlistFolder_slug_key" ON "WishlistFolder"("slug");
+CREATE INDEX IF NOT EXISTS "WishlistFolder_userId_idx" ON "WishlistFolder"("userId");
+CREATE INDEX IF NOT EXISTS "WishlistItem_userId_idx" ON "WishlistItem"("userId");
+CREATE INDEX IF NOT EXISTS "WishlistItem_folderId_idx" ON "WishlistItem"("folderId");
+CREATE UNIQUE INDEX IF NOT EXISTS "WishlistItem_userId_dealId_key" ON "WishlistItem"("userId", "dealId");
+CREATE INDEX IF NOT EXISTS "Notification_userId_idx" ON "Notification"("userId");
+CREATE INDEX IF NOT EXISTS "Notification_createdAt_idx" ON "Notification"("createdAt");
+CREATE INDEX IF NOT EXISTS "AutomationLog_dealId_idx" ON "AutomationLog"("dealId");
+CREATE INDEX IF NOT EXISTS "AutomationLog_status_idx" ON "AutomationLog"("status");
+CREATE INDEX IF NOT EXISTS "AutomationLog_checkedAt_idx" ON "AutomationLog"("checkedAt");
+CREATE INDEX IF NOT EXISTS "ViewHistory_userId_idx" ON "ViewHistory"("userId");
+CREATE INDEX IF NOT EXISTS "ViewHistory_dealId_idx" ON "ViewHistory"("dealId");
+CREATE INDEX IF NOT EXISTS "ViewHistory_viewedAt_idx" ON "ViewHistory"("viewedAt");
+CREATE UNIQUE INDEX IF NOT EXISTS "ComparisonSEO_slug_key" ON "ComparisonSEO"("slug");
+CREATE INDEX IF NOT EXISTS "ComparisonSEO_slug_idx" ON "ComparisonSEO"("slug");
+CREATE INDEX IF NOT EXISTS "ComparisonSEO_product1Id_idx" ON "ComparisonSEO"("product1Id");
+CREATE INDEX IF NOT EXISTS "ComparisonSEO_product2Id_idx" ON "ComparisonSEO"("product2Id");
+CREATE UNIQUE INDEX IF NOT EXISTS "PlatformSetting_key_key" ON "PlatformSetting"("key");
+CREATE INDEX IF NOT EXISTS "SocialPostQueue_status_scheduledAt_idx" ON "SocialPostQueue"("status", "scheduledAt");
+CREATE INDEX IF NOT EXISTS "SocialPostQueue_dealId_idx" ON "SocialPostQueue"("dealId");
+CREATE INDEX IF NOT EXISTS "SocialPostQueue_platform_idx" ON "SocialPostQueue"("platform");
+CREATE INDEX IF NOT EXISTS "SocialLog_dealId_idx" ON "SocialLog"("dealId");
+CREATE INDEX IF NOT EXISTS "SocialLog_createdAt_idx" ON "SocialLog"("createdAt");
 CREATE INDEX IF NOT EXISTS "Deal_saleEventId_idx" ON "Deal"("saleEventId");
 CREATE INDEX IF NOT EXISTS "Deal_status_inStock_createdAt_idx" ON "Deal"("status", "inStock", "createdAt");
 CREATE INDEX IF NOT EXISTS "Deal_currentPrice_idx" ON "Deal"("currentPrice");
@@ -133,11 +319,57 @@ CREATE INDEX IF NOT EXISTS "AdminAuditLog_entityType_idx" ON "AdminAuditLog"("en
 CREATE INDEX IF NOT EXISTS "AdminAuditLog_createdAt_idx" ON "AdminAuditLog"("createdAt");
 CREATE UNIQUE INDEX IF NOT EXISTS "NotificationPreference_userId_key" ON "NotificationPreference"("userId");
 
--- AddForeignKey
-ALTER TABLE "Category" ADD CONSTRAINT "Category_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "Category"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "Deal" ADD CONSTRAINT "Deal_saleEventId_fkey" FOREIGN KEY ("saleEventId") REFERENCES "SaleEvent"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "SaleEvent" ADD CONSTRAINT "SaleEvent_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "PriceAlert" ADD CONSTRAINT "PriceAlert_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "PriceAlert" ADD CONSTRAINT "PriceAlert_dealId_fkey" FOREIGN KEY ("dealId") REFERENCES "Deal"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "AffiliateLink" ADD CONSTRAINT "AffiliateLink_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "NotificationPreference" ADD CONSTRAINT "NotificationPreference_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+-- Guarded ForeignKeys
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Account_userId_fkey') THEN
+        ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Session_userId_fkey') THEN
+        ALTER TABLE "Session" ADD CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'WishlistFolder_userId_fkey') THEN
+        ALTER TABLE "WishlistFolder" ADD CONSTRAINT "WishlistFolder_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'WishlistItem_userId_fkey') THEN
+        ALTER TABLE "WishlistItem" ADD CONSTRAINT "WishlistItem_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'WishlistItem_folderId_fkey') THEN
+        ALTER TABLE "WishlistItem" ADD CONSTRAINT "WishlistItem_folderId_fkey" FOREIGN KEY ("folderId") REFERENCES "WishlistFolder"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Notification_userId_fkey') THEN
+        ALTER TABLE "Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'AutomationLog_dealId_fkey') THEN
+        ALTER TABLE "AutomationLog" ADD CONSTRAINT "AutomationLog_dealId_fkey" FOREIGN KEY ("dealId") REFERENCES "Deal"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ViewHistory_dealId_fkey') THEN
+        ALTER TABLE "ViewHistory" ADD CONSTRAINT "ViewHistory_dealId_fkey" FOREIGN KEY ("dealId") REFERENCES "Deal"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ViewHistory_userId_fkey') THEN
+        ALTER TABLE "ViewHistory" ADD CONSTRAINT "ViewHistory_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'SocialPostQueue_dealId_fkey') THEN
+        ALTER TABLE "SocialPostQueue" ADD CONSTRAINT "SocialPostQueue_dealId_fkey" FOREIGN KEY ("dealId") REFERENCES "Deal"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Category_parentId_fkey') THEN
+        ALTER TABLE "Category" ADD CONSTRAINT "Category_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "Category"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Deal_saleEventId_fkey') THEN
+        ALTER TABLE "Deal" ADD CONSTRAINT "Deal_saleEventId_fkey" FOREIGN KEY ("saleEventId") REFERENCES "SaleEvent"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'SaleEvent_storeId_fkey') THEN
+        ALTER TABLE "SaleEvent" ADD CONSTRAINT "SaleEvent_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PriceAlert_userId_fkey') THEN
+        ALTER TABLE "PriceAlert" ADD CONSTRAINT "PriceAlert_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PriceAlert_dealId_fkey') THEN
+        ALTER TABLE "PriceAlert" ADD CONSTRAINT "PriceAlert_dealId_fkey" FOREIGN KEY ("dealId") REFERENCES "Deal"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'AffiliateLink_storeId_fkey') THEN
+        ALTER TABLE "AffiliateLink" ADD CONSTRAINT "AffiliateLink_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'NotificationPreference_userId_fkey') THEN
+        ALTER TABLE "NotificationPreference" ADD CONSTRAINT "NotificationPreference_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+END $$;

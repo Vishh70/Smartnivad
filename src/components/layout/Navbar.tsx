@@ -22,10 +22,18 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
+import dynamic from "next/dynamic";
 import type { PrismaCategory, PrismaStore } from "@/types";
 import { useWishlist } from "@/context/WishlistContext";
-import { GlobalSearchModal } from "@/components/ui/GlobalSearchModal";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+
+const GlobalSearchModal = dynamic(
+  () =>
+    import("@/components/ui/GlobalSearchModal").then(
+      (mod) => mod.GlobalSearchModal,
+    ),
+  { ssr: false },
+);
 
 interface NavbarProps {
   categories?: PrismaCategory[];
@@ -365,10 +373,12 @@ export function Navbar({ categories = [], stores = [] }: NavbarProps) {
         </div>
       </header>
 
-      <GlobalSearchModal
-        isOpen={searchOpen}
-        onClose={() => setSearchOpen(false)}
-      />
+      {searchOpen && (
+        <GlobalSearchModal
+          isOpen={searchOpen}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (

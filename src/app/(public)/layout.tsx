@@ -45,9 +45,9 @@ function Footer() {
 
           {/* Deals & Tools */}
           <div>
-            <h4 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
+            <h2 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
               Deals &amp; Tools
-            </h4>
+            </h2>
             <ul className="space-y-2 text-xs text-slate-300">
               <li>
                 <Link href="/deals?type=LIVE" className="hover:text-white">
@@ -94,9 +94,9 @@ function Footer() {
 
           {/* Popular Stores & Categories */}
           <div>
-            <h4 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
+            <h2 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
               Popular Stores
-            </h4>
+            </h2>
             <ul className="space-y-2 text-xs text-slate-300">
               <li>
                 <Link href="/store/amazon" className="hover:text-white">
@@ -146,9 +146,9 @@ function Footer() {
 
           {/* Company & Legal */}
           <div>
-            <h4 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
+            <h2 className="text-xs font-bold text-[#ffcc24] uppercase tracking-wider mb-3">
               Information
-            </h4>
+            </h2>
             <ul className="space-y-2 text-xs text-slate-300">
               <li>
                 <Link href="/about" className="hover:text-white">
@@ -189,7 +189,7 @@ function Footer() {
           </div>
         </div>
 
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 text-center sm:text-left">
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-300 text-center sm:text-left">
           <p>
             Affiliate Disclosure: As an Amazon Associate and partner with
             leading retailers, SmartNivad may earn a commission on qualifying

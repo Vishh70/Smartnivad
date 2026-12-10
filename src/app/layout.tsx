@@ -10,11 +10,13 @@ import { WishlistProvider } from "@/context/WishlistContext";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
 });
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-grotesk",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -75,19 +77,30 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const enableVercelTelemetry =
+    process.env.VERCEL === "1" ||
+    process.env.NEXT_PUBLIC_ENABLE_VERCEL_TELEMETRY === "true";
+
   return (
     <html
       lang="en"
       className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col overflow-x-hidden bg-gray-50 text-gray-900" suppressHydrationWarning>
+      <body
+        className="min-h-full flex flex-col overflow-x-hidden bg-gray-50 text-gray-900"
+        suppressHydrationWarning
+      >
         <AuthProvider>
           <WishlistProvider>{children}</WishlistProvider>
         </AuthProvider>
         <InstallBanner />
-        <Analytics />
-        <SpeedInsights />
+        {enableVercelTelemetry && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );

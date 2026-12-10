@@ -1,0 +1,47 @@
+name: External Cron Scheduler (Optional Hobby Companion)
+
+# Safe opt-in workflow for frequent deal/social automation when hosting on Vercel Hobby.
+# IMPORTANT: Do NOT enable an automatic `schedule` trigger for any route that is also
+# scheduled in `vercel.json`, otherwise both schedulers will invoke the same job.
+#
+# To run `/api/cron/social-worker` every 30 minutes via GitHub Actions instead of Vercel:
+# 1. Remove the `/api/cron/social-worker` entry from `vercel.json` -> `crons`.
+# 2. Configure GitHub repository variable `SMARTNIVAD_BASE_URL` (e.g. https://smartnivad.vercel.app)
+#    and secret `CRON_SECRET` matching Vercel's `CRON_SECRET`.
+# 3. Uncomment the `schedule:` block below.
+
+on:
+  workflow_dispatch:
+    inputs:
+      endpoint:
+        description: "Cron endpoint path to invoke"
+        required: true
+        default: "/api/cron/social-worker"
+        type: choice
+        options:
+          - "/api/cron/social-worker"
+          - "/api/cron/update-prices"
+          - "/api/cron/discovery"
+          - "/api/cron/clean-expired"
+          - "/api/cron/retry-failed"
+  # schedule:
+  #   - cron: "*/30 * * * *"
+
+jobs:
+  trigger-cron:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Call protected cron endpoint with retry
+        env:
+          BASE_URL: ${{ vars.SMARTNIVAD_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          ENDPOINT: ${{ github.event.inputs.endpoint || '/api/cron/social-worker' }}
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "SMARTNIVAD_BASE_URL var or CRON_SECRET secret is not set. Skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --retry 2 --retry-delay 5 --max-time 35 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${BASE_URL%/}${ENDPOINT}"

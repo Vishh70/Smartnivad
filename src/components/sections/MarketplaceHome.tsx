@@ -11,7 +11,7 @@ import { ProductCard } from "@/components/sections/ProductCard";
 
 export async function MarketplaceHome() {
   const [deals, coupons, categories, stores, saleEvents] = await Promise.all([
-    getDeals(120),
+    getDeals(48),
     getCouponsPreview(),
     getCategories(),
     getStores(),
@@ -65,7 +65,7 @@ export async function MarketplaceHome() {
         {/* Quick Category Chips Bar */}
         {topCategories.length > 0 && (
           <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider shrink-0">
               Categories:
             </span>
             {topCategories.map((cat) => (

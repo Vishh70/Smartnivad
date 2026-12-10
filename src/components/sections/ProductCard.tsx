@@ -60,7 +60,13 @@ function formatExpiryLabel(expiresAt?: Date | string | null): {
   return { label: `${days}d left`, expired: false };
 }
 
-export function ProductCard({ product }: { product: DealCardProduct }) {
+export function ProductCard({
+  product,
+  priority = false,
+}: {
+  product: DealCardProduct;
+  priority?: boolean;
+}) {
   const imageUrl = product.imageUrl || product.image_url || "";
   const priceLabel =
     typeof product.currentPrice === "number" && product.currentPrice > 0
@@ -90,7 +96,8 @@ export function ProductCard({ product }: { product: DealCardProduct }) {
               fill
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px"
               className="object-contain p-3"
-              loading="lazy"
+              priority={priority}
+              loading={priority ? undefined : "lazy"}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-slate-300">
@@ -146,7 +153,7 @@ export function ProductCard({ product }: { product: DealCardProduct }) {
           </span>
           {postedAgo && (
             <span
-              className="text-slate-400 inline-flex items-center gap-0.5 shrink-0"
+              className="text-slate-600 inline-flex items-center gap-0.5 shrink-0"
               suppressHydrationWarning
             >
               <Clock size={10} />
@@ -194,7 +201,7 @@ export function ProductCard({ product }: { product: DealCardProduct }) {
               {priceLabel}
             </strong>
             {origLabel && (
-              <del className="text-xs text-slate-400">{origLabel}</del>
+              <del className="text-xs text-slate-600">{origLabel}</del>
             )}
           </div>
 
