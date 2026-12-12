@@ -26,6 +26,17 @@ export default async function NewContentPage() {
         </p>
       </div>
 
+      {!process.env.GEMINI_API_KEY && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <strong>Gemini API not configured:</strong> Set{" "}
+          <code>GEMINI_API_KEY</code> in server environment variables to enable
+          AI draft generation.
+        </div>
+      )}
+
       <div className="bg-card text-card-foreground border rounded-lg p-6">
         <NewContentForm deals={deals} />
       </div>

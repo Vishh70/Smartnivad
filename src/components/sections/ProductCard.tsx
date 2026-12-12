@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Clock, Flame, Tag, Star } from "lucide-react";
 import { formatNumber } from "@/lib/format";
 import { SafeImage } from "@/components/ui/SafeImage";
@@ -35,9 +36,12 @@ export interface DealCardProduct {
   lastCheckedAt?: Date | string | null;
 }
 
-function formatFreshness(createdAt?: Date | string): string {
-  if (!createdAt) return "";
-  const ms = Math.max(0, Date.now() - new Date(createdAt).getTime());
+function formatFreshness(
+  createdAt: Date | string | undefined,
+  nowMs: number | null,
+): string {
+  if (!createdAt || nowMs === null) return "";
+  const ms = Math.max(0, nowMs - new Date(createdAt).getTime());
   const min = Math.floor(ms / 60000);
   if (min < 1) return "just now";
   if (min < 60) return `${min} min ago`;
@@ -46,12 +50,15 @@ function formatFreshness(createdAt?: Date | string): string {
   return `${Math.floor(hr / 24)} d ago`;
 }
 
-function formatExpiryLabel(expiresAt?: Date | string | null): {
+function formatExpiryLabel(
+  expiresAt: Date | string | null | undefined,
+  nowMs: number | null,
+): {
   label: string;
   expired: boolean;
 } | null {
-  if (!expiresAt) return null;
-  const diff = new Date(expiresAt).getTime() - Date.now();
+  if (!expiresAt || nowMs === null) return null;
+  const diff = new Date(expiresAt).getTime() - nowMs;
   if (diff <= 0) return { label: "Expired", expired: true };
   const hours = Math.floor(diff / 3600000);
   if (hours < 24)
@@ -67,6 +74,11 @@ export function ProductCard({
   product: DealCardProduct;
   priority?: boolean;
 }) {
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
+
   const imageUrl = product.imageUrl || product.image_url || "";
   const priceLabel =
     typeof product.currentPrice === "number" && product.currentPrice > 0
@@ -78,8 +90,8 @@ export function ProductCard({
     product.originalPrice > product.currentPrice;
   const origLabel = hasMrp ? `₹${formatNumber(product.originalPrice!)}` : null;
   const discPct = Math.round(product.discount ?? 0);
-  const postedAgo = formatFreshness(product.createdAt);
-  const expiryInfo = formatExpiryLabel(product.expiresAt);
+  const postedAgo = formatFreshness(product.createdAt, nowMs);
+  const expiryInfo = formatExpiryLabel(product.expiresAt, nowMs);
   const isExpired =
     product.dealType === "EXPIRED" || Boolean(expiryInfo?.expired);
   const isOutOfStock = product.inStock === false;

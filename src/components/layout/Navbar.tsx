@@ -382,7 +382,10 @@ export function Navbar({ categories = [], stores = [] }: NavbarProps) {
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 top-[60px] z-40 bg-white text-slate-900 lg:hidden overflow-y-auto border-t border-slate-200">
+        <nav
+          aria-label="Mobile Navigation"
+          className="fixed inset-0 top-[60px] z-40 bg-white text-slate-900 lg:hidden overflow-y-auto border-t border-slate-200"
+        >
           <div className="p-4 space-y-4 pb-24">
             <form onSubmit={handleHeaderSearch} className="flex gap-2">
               <input
@@ -500,7 +503,7 @@ export function Navbar({ categories = [], stores = [] }: NavbarProps) {
               </div>
             </div>
           </div>
-        </div>
+        </nav>
       )}
     </>
   );

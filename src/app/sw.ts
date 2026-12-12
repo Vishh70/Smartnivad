@@ -8,6 +8,7 @@ import type {
 import {
   Serwist,
   CacheFirst,
+  NetworkFirst,
   StaleWhileRevalidate,
   ExpirationPlugin,
 } from "serwist";
@@ -53,18 +54,19 @@ const customCache: RuntimeCaching[] = [
     }),
   },
   {
-    matcher: ({ url }) =>
-      url.pathname.startsWith("/blog") ||
-      url.pathname.startsWith("/deals") ||
-      url.pathname.startsWith("/store") ||
-      url.pathname.startsWith("/category") ||
-      url.pathname.startsWith("/brand"),
-    handler: new StaleWhileRevalidate({
+    matcher: ({ request, url }) =>
+      request.destination === "document" &&
+      (url.pathname.startsWith("/blog") ||
+        url.pathname.startsWith("/deals") ||
+        url.pathname.startsWith("/store") ||
+        url.pathname.startsWith("/category") ||
+        url.pathname.startsWith("/brand")),
+    handler: new NetworkFirst({
       cacheName: "smartnivad-pages-cache",
       plugins: [
         new ExpirationPlugin({
           maxEntries: 50,
-          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 Days
+          maxAgeSeconds: 24 * 60 * 60, // 24 hours
         }),
       ],
     }),
@@ -75,8 +77,8 @@ const customCache: RuntimeCaching[] = [
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
-  clientsClaim: true,
-  navigationPreload: true,
+  clientsClaim: false,
+  navigationPreload: false,
   runtimeCaching: customCache,
   fallbacks: {
     entries: [
