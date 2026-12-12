@@ -237,3 +237,60 @@ export async function retryImportQueueItemAction(queueItemId: string) {
 
   return result;
 }
+
+export async function triggerFeedImportAction(formData: FormData) {
+  const admin = await requireAdmin();
+  const format = (formData.get("format") as string) || "csv";
+  const payload = ((formData.get("payload") as string) || "").trim();
+  const providerId =
+    (formData.get("provider") as "AMAZON" | "FLIPKART") || "AMAZON";
+  const dryRun = formData.get("dryRun") === "true";
+  const autoPublish = formData.get("autoPublish") === "true";
+
+  if (!payload) {
+    throw new Error("Feed payload is required.");
+  }
+
+  const { parseCsvFeed, importMerchantFeed } =
+    await import("@/lib/affiliate/feed-importer");
+  const { logAdminAction } = await import("@/lib/admin-audit");
+
+  const rows =
+    format === "json"
+      ? (JSON.parse(payload) as Record<string, unknown>[])
+      : parseCsvFeed(payload);
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error("No valid rows found in feed payload.");
+  }
+
+  const result = await importMerchantFeed({
+    rows,
+    providerId,
+    dryRun,
+    autoPublish,
+  });
+
+  await logAdminAction({
+    adminEmail: admin.email,
+    action: "BULK_FEED_IMPORT",
+    entityType: "Deal",
+    details: {
+      format,
+      providerId,
+      dryRun,
+      found: result.foundCount,
+      created: result.createdCount,
+      updated: result.updatedCount,
+      rejected: result.rejectedCount,
+    },
+  });
+
+  revalidatePath(
+    "/secure-management-zone-8f3a9b2e7c1d4f6a5b8c9d0e2f1a4b7c6d9e8f3a2b1c4d7e6f9a8b5c2d1e4f3a/automation",
+  );
+  revalidatePath("/deals");
+  revalidatePath("/");
+
+  return result;
+}

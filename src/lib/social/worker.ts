@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { SocialPlatform } from "@prisma/client";
 import { TelegramProvider } from "./providers/telegram";
+import { WhatsAppProvider } from "./providers/whatsapp";
 import { SocialProvider, ProviderResult } from "./providers/interface";
 import { getNextRetryTime } from "./retry";
 
@@ -8,12 +9,32 @@ function getProvider(platform: SocialPlatform): SocialProvider | null {
   switch (platform) {
     case "TELEGRAM":
       return new TelegramProvider();
+    case "WHATSAPP":
+      return new WhatsAppProvider();
     default:
       return null;
   }
 }
 
+export async function getSocialMinDiscount(): Promise<number> {
+  try {
+    const setting = await prisma.platformSetting.findUnique({
+      where: { key: "social_min_discount" },
+    });
+    const parsed = setting ? Number(setting.value) : 20;
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 20;
+  } catch {
+    return 20;
+  }
+}
+
 export async function processSocialQueue() {
+  if (process.env.SOCIAL_POSTING_ENABLED === "false") {
+    return { processed: 0, skippedReason: "SOCIAL_POSTING_ENABLED is false" };
+  }
+
+  const minDiscount = await getSocialMinDiscount();
+
   const pendingPosts = await prisma.socialPostQueue.findMany({
     where: {
       status: {
@@ -34,6 +55,37 @@ export async function processSocialQueue() {
   let processedCount = 0;
 
   for (const post of pendingPosts) {
+    // Prevent duplicate social posts if already succeeded earlier
+    const alreadySent = await prisma.socialLog.findFirst({
+      where: {
+        dealId: post.dealId,
+        platform: post.platform,
+        status: "SUCCESS",
+      },
+    });
+
+    if (alreadySent) {
+      await prisma.socialPostQueue.update({
+        where: { id: post.id },
+        data: {
+          status: "SUCCESS",
+          errorMessage: "Duplicate skipped (already sent)",
+        },
+      });
+      continue;
+    }
+
+    if ((post.deal.discount ?? 0) < minDiscount) {
+      await prisma.socialPostQueue.update({
+        where: { id: post.id },
+        data: {
+          status: "FAILED_PERMANENT",
+          errorMessage: `Discount ${post.deal.discount}% is below configured minimum (${minDiscount}%).`,
+        },
+      });
+      continue;
+    }
+
     await prisma.socialPostQueue.update({
       where: { id: post.id },
       data: { status: "POSTING" },

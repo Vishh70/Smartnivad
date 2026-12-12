@@ -18,7 +18,18 @@ export type CouponWithRelations = PrismaCoupon & {
   deal: PrismaDeal | null;
 };
 
-export type { PrismaBrand, PrismaCategory, PrismaCoupon, PrismaDeal, PrismaStore };
+export type {
+  PrismaBrand,
+  PrismaCategory,
+  PrismaCoupon,
+  PrismaDeal,
+  PrismaStore,
+};
+
+export type CategoryWithSubcategories = PrismaCategory & {
+  parent?: PrismaCategory | null;
+  subcategories?: PrismaCategory[];
+};
 
 export interface Product {
   id: string;

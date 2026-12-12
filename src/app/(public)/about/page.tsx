@@ -1,112 +1,70 @@
 import Link from "next/link";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { GlowButton } from "@/components/ui/GlowButton";
 
 export const metadata = {
-  title: "About SmartNivad — Our Mission",
+  title: "About SmartNivad — Verified Shopping Deals & Price Tracking",
   description:
-    "SmartNivad is an AI-powered deal discovery platform helping you find the best tech products and prices.",
+    "SmartNivad helps shoppers discover verified deals, track price history, and find working promo codes across Indian retailers.",
+  alternates: { canonical: "/about" },
 };
 
 export default function AboutPage() {
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 lg:pt-32 pb-16">
-      {/* Hero */}
-      <div className="text-center mb-16">
-        <div className="text-6xl mb-6">🤖</div>
-        <h1 className="text-5xl font-extrabold text-gray-900 mb-6">
-          About <span className="text-[var(--color-primary)]">SmartNivad</span>
-        </h1>
-        <p className="text-xl text-gray-700 max-w-2xl mx-auto">
-          We&apos;re on a mission to make smart tech buying simple — powered by
-          artificial intelligence.
-        </p>
-      </div>
+    <div className="bg-[#f6f8fb] min-h-screen px-3 sm:px-5 py-8 text-slate-900">
+      <div className="max-w-4xl mx-auto space-y-5">
+        <div className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3">
+            About SmartNivad
+          </h1>
+          <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+            SmartNivad is an independent online shopping deals, coupons, and
+            price-tracking discovery platform built to help shoppers separate
+            genuine discounts from inflated list prices.
+          </p>
+        </div>
 
-      {/* Mission */}
-      <GlassCard className="mb-8 !p-10">
-        <h2 className="text-2xl font-bold text-gray-900 mb-4">Our Mission</h2>
-        <p className="text-gray-700 leading-relaxed text-lg">
-          SmartNivad was built because finding a genuinely good tech deal is
-          hard. There&apos;s noise everywhere — fake discounts, expired coupons,
-          and biased reviews. We use AI to cut through the clutter, surface real
-          savings, and help you make confident buying decisions.
-        </p>
-      </GlassCard>
-
-      {/* How it Works */}
-      <GlassCard className="mb-8 !p-10">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">How It Works</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[
             {
-              emoji: "🔎",
-              title: "We Discover",
-              desc: "Our AI scans thousands of products across Amazon, Flipkart, Best Buy, Newegg, and more every day.",
+              title: "Deal Discovery",
+              desc: "We aggregate authorized merchant offers and curated discounts across electronics, fashion, home, and daily essentials.",
             },
             {
-              emoji: "🧠",
-              title: "We Analyse",
-              desc: "AI evaluates real vs. inflated prices, rating authenticity, spec value, and deal freshness.",
+              title: "Price History & Alerts",
+              desc: "Track historical price points on product pages and set target-price alerts so you buy at the right moment.",
             },
             {
-              emoji: "✅",
-              title: "We Surface",
-              desc: "Only genuinely good deals make it to you — with AI summaries, pros/cons, and verified affiliate links.",
+              title: "Direct Merchant Checkout",
+              desc: "Every deal redirects directly to the verified retailer. SmartNivad never intercepts your checkout or payment details.",
             },
-          ].map((s) => (
+          ].map((item) => (
             <div
-              key={s.title}
-              className="text-center p-6 rounded-2xl bg-white/3 border border-[var(--color-glass-border)]"
+              key={item.title}
+              className="bg-white border border-slate-200 rounded-lg p-5"
             >
-              <div className="text-4xl mb-3">{s.emoji}</div>
-              <h3 className="text-base font-bold text-gray-900 mb-2">
-                {s.title}
-              </h3>
-              <p className="text-sm text-gray-600">{s.desc}</p>
+              <h2 className="text-base font-bold text-slate-900 mb-2">
+                {item.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {item.desc}
+              </p>
             </div>
           ))}
         </div>
-      </GlassCard>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        {[
-          { value: "50K+", label: "Deals Curated" },
-          { value: "200+", label: "Brands Tracked" },
-          { value: "5+", label: "Major Stores" },
-          { value: "Daily", label: "Quiz Answers" },
-        ].map((s) => (
-          <GlassCard key={s.label} className="text-center !py-6">
-            <div className="text-3xl font-black text-[var(--color-primary)] mb-1">
-              {s.value}
-            </div>
-            <div className="text-xs text-gray-600 uppercase tracking-wider">
-              {s.label}
-            </div>
-          </GlassCard>
-        ))}
-      </div>
-
-      {/* Affiliate Disclosure */}
-      <GlassCard className="mb-8 !p-8 border-orange-500/20 bg-orange-500/5">
-        <h2 className="text-xl font-bold text-orange-400 mb-3">
-          Affiliate Disclosure
-        </h2>
-        <p className="text-gray-700 text-sm leading-relaxed">
-          SmartNivad participates in affiliate programs including Amazon
-          Associates, Flipkart Affiliate, and others. When you click a deal link
-          and make a purchase, we may earn a small commission at no extra cost
-          to you. This helps us keep the platform free and AI-powered. We never
-          compromise on deal quality for commission reasons.
-        </p>
-      </GlassCard>
-
-      {/* CTA */}
-      <div className="text-center">
-        <Link href="/deals">
-          <GlowButton variant="primary">Explore Deals</GlowButton>
-        </Link>
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-5">
+          <h2 className="text-sm font-bold text-amber-900 mb-1.5">
+            Affiliate Transparency
+          </h2>
+          <p className="text-xs sm:text-sm text-amber-900/90 leading-relaxed">
+            SmartNivad participates in affiliate programs including Amazon
+            Associates and Flipkart Affiliate. Qualifying purchases made via
+            outbound links may earn us a commission at no extra cost to you.{" "}
+            <Link href="/affiliate-disclosure" className="underline font-bold">
+              Read full disclosure
+            </Link>
+            .
+          </p>
+        </div>
       </div>
     </div>
   );

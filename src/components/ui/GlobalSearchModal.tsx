@@ -133,7 +133,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     e.preventDefault();
     if (query.trim()) {
       saveRecentSearch(query.trim());
-      router.push(`/deals?q=${encodeURIComponent(query.trim())}`);
+      router.push(`/deal-finder?q=${encodeURIComponent(query.trim())}`);
       onClose();
     }
   };
@@ -147,7 +147,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
   const handleRecentClick = (term: string) => {
     setQuery(term);
     saveRecentSearch(term);
-    router.push(`/deals?q=${encodeURIComponent(term)}`);
+    router.push(`/deal-finder?q=${encodeURIComponent(term)}`);
     onClose();
   };
 
@@ -189,7 +189,10 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         </form>
 
         {/* Search Content */}
-        <div className="max-h-[60vh] overflow-y-auto p-4 bg-gray-50/50" data-testid="search-results">
+        <div
+          className="max-h-[60vh] overflow-y-auto p-4 bg-gray-50/50"
+          data-testid="search-results"
+        >
           {/* Default State: Recent & Popular */}
           {query.trim().length < 2 && (
             <div className="space-y-6">

@@ -1,318 +1,359 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { requireAdmin } from "@/lib/auth";
 import {
   Tags,
   List,
-  HelpCircle,
-  FileText,
-  TrendingUp,
-  Eye,
+  Ticket,
+  Store,
+  Users,
+  MousePointerClick,
+  AlertTriangle,
   Activity,
   CheckCircle,
-  AlertTriangle,
   Clock,
-  BarChart2,
 } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Admin Dashboard | SmartNivad",
 };
 
+const ADMIN_BASE =
+  "/secure-management-zone-8f3a9b2e7c1d4f6a5b8c9d0e2f1a4b7c6d9e8f3a2b1c4d7e6f9a8b5c2d1e4f3a";
+
 export default async function AdminDashboard() {
+  await requireAdmin();
+
+  const now = new Date();
+  const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
   const [
-    dealsCount,
+    totalDeals,
+    activeDeals,
+    expiredDeals,
+    couponsCount,
+    storesCount,
     categoriesCount,
-    quizzesCount,
-    blogsCount,
+    usersCount,
+    totalClicksAgg,
     lastRun,
     totalChecked,
     totalUpdated,
     totalFailed,
+    recentRuns,
     recentLogs,
     topDeals,
-    recentActivity,
   ] = await Promise.all([
     prisma.deal.count(),
+    prisma.deal.count({
+      where: {
+        status: "PUBLISHED",
+        dealType: { not: "EXPIRED" },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    }),
+    prisma.deal.count({
+      where: {
+        OR: [{ dealType: "EXPIRED" }, { expiresAt: { lte: now } }],
+      },
+    }),
+    prisma.coupon.count(),
+    prisma.store.count(),
     prisma.category.count(),
-    prisma.quizPost.count(),
-    prisma.blogPost.count(),
-
-    // Automation Stats
+    prisma.user.count(),
+    prisma.deal.aggregate({ _sum: { clicks: true } }),
     prisma.automationLog.findFirst({ orderBy: { checkedAt: "desc" } }),
+    prisma.automationLog.count({ where: { checkedAt: { gte: last24h } } }),
     prisma.automationLog.count({
-      where: { checkedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+      where: { status: "PriceUpdated", checkedAt: { gte: last24h } },
     }),
     prisma.automationLog.count({
       where: {
-        status: "PriceUpdated",
-        checkedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        status: { in: ["Failed", "FailedCheck", "Error"] },
+        checkedAt: { gte: last24h },
       },
     }),
-    prisma.automationLog.count({
-      where: {
-        status: "Failed",
-        checkedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-      },
-    }),
+    prisma.discoveryRun.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
     prisma.automationLog.findMany({
       orderBy: { checkedAt: "desc" },
-      take: 5,
-      include: { deal: true },
+      take: 6,
+      include: { deal: { select: { title: true } } },
     }),
-
-    // Top Deals
     prisma.deal.findMany({
       orderBy: { clicks: "desc" },
       take: 5,
-      select: { id: true, title: true, clicks: true, affiliateUrl: true },
-    }),
-
-    // Recent Activity (newest deals)
-    prisma.deal.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      select: { id: true, title: true, createdAt: true, status: true },
+      include: { store: { select: { name: true } } },
     }),
   ]);
 
+  const totalClicks = totalClicksAgg._sum.clicks ?? 0;
   const successRate =
     totalChecked > 0
       ? Math.round(((totalChecked - totalFailed) / totalChecked) * 100)
-      : 0;
+      : 100;
 
-  const stats = [
+  const kpis = [
     {
-      label: "Total Deals",
-      value: dealsCount,
-      icon: <Tags className="text-blue-400" />,
+      label: "Total Products",
+      value: totalDeals,
+      icon: <Tags className="text-blue-600" size={20} />,
+      href: `${ADMIN_BASE}/deals`,
+    },
+    {
+      label: "Active Deals",
+      value: activeDeals,
+      icon: <CheckCircle className="text-emerald-600" size={20} />,
+      href: `${ADMIN_BASE}/deals`,
+    },
+    {
+      label: "Expired Deals",
+      value: expiredDeals,
+      icon: <AlertTriangle className="text-amber-600" size={20} />,
+      href: `${ADMIN_BASE}/deals`,
+    },
+    {
+      label: "Total Coupons",
+      value: couponsCount,
+      icon: <Ticket className="text-purple-600" size={20} />,
+      href: `${ADMIN_BASE}/coupons`,
+    },
+    {
+      label: "Total Stores",
+      value: storesCount,
+      icon: <Store className="text-indigo-600" size={20} />,
+      href: `${ADMIN_BASE}/stores`,
     },
     {
       label: "Categories",
       value: categoriesCount,
-      icon: <List className="text-purple-400" />,
+      icon: <List className="text-cyan-600" size={20} />,
+      href: `${ADMIN_BASE}/categories`,
     },
     {
-      label: "Quizzes",
-      value: quizzesCount,
-      icon: <HelpCircle className="text-green-400" />,
+      label: "Total Users",
+      value: usersCount,
+      icon: <Users className="text-slate-700" size={20} />,
+      href: `${ADMIN_BASE}/users`,
     },
     {
-      label: "Blog Posts",
-      value: blogsCount,
-      icon: <FileText className="text-orange-400" />,
+      label: "Affiliate Clicks",
+      value: totalClicks,
+      icon: <MousePointerClick className="text-rose-600" size={20} />,
+      href: `${ADMIN_BASE}/affiliate-analytics`,
     },
   ];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Dashboard Overview
-        </h1>
-        <p className="text-gray-500">
-          Welcome back. Here is what is happening today.
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-gray-900">
+            Admin Overview
+          </h1>
+          <p className="text-sm text-gray-500">
+            Live catalog metrics, affiliate clicks, and automation health.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link
+            href={`${ADMIN_BASE}/deals/new`}
+            className="rounded-lg bg-[#0f2942] text-white px-4 py-2 text-xs font-bold"
+          >
+            + Add Deal
+          </Link>
+          <Link
+            href={`${ADMIN_BASE}/automation`}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-800"
+          >
+            Run Automation
+          </Link>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat) => (
-          <GlassCard
+      {/* KPI Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {kpis.map((stat) => (
+          <Link
             key={stat.label}
-            className="flex items-center gap-4 bg-white hover:shadow-lg transition-shadow duration-300 group cursor-default"
+            href={stat.href}
+            className="bg-white border border-gray-200 rounded-xl p-4 flex items-center gap-3 hover:border-blue-500 transition-colors"
           >
-            <div className="w-12 h-12 rounded-full bg-gray-50 group-hover:bg-blue-50 flex items-center justify-center transition-colors duration-300">
+            <div className="w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
               {stat.icon}
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500">{stat.label}</p>
-              <p className="text-3xl font-bold text-gray-900">{stat.value}</p>
+              <p className="text-xs font-medium text-gray-500">{stat.label}</p>
+              <p className="text-2xl font-extrabold text-gray-900">
+                {stat.value.toLocaleString("en-IN")}
+              </p>
             </div>
-          </GlassCard>
+          </Link>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <GlassCard className="bg-white hover:shadow-md transition-shadow">
+      {/* Popular Products & Import Statistics */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section className="bg-white border border-gray-200 rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <BarChart2 className="text-blue-500" />
-              <h2 className="text-xl font-bold text-gray-900">
-                Traffic & Analytics
-              </h2>
-            </div>
-            <a
-              href="https://vercel.com/vishnuaware70-2124s-projects/smartnivad/analytics"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors"
-            >
-              View Full Dashboard &rarr;
-            </a>
-          </div>
-          <p className="text-sm text-gray-500">
-            SmartNivad uses Vercel Web Analytics and Speed Insights to monitor
-            real-time traffic, page views, and core web vitals. Click the link
-            above to view your detailed dashboard on Vercel.
-          </p>
-        </GlassCard>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <GlassCard className="bg-white hover:shadow-md transition-shadow">
-          <div className="flex items-center gap-2 mb-6">
-            <TrendingUp className="text-[var(--color-primary)]" />
-            <h2 className="text-xl font-bold text-gray-900">Recent Activity</h2>
-          </div>
-          {recentActivity.length > 0 ? (
-            <div className="space-y-4">
-              {recentActivity.map((activity) => (
-                <div
-                  key={activity.id}
-                  className="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-100 hover:border-blue-200 transition-colors"
-                >
-                  <div className="flex-1 min-w-0 pr-4">
-                    <p className="text-sm font-bold text-gray-900 truncate">
-                      New Deal: {activity.title}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {new Date(activity.createdAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <span
-                    className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap flex-shrink-0 ${activity.status === "PUBLISHED" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                  >
-                    {activity.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-gray-500 text-sm">
-              No recent activity to display.
-            </p>
-          )}
-        </GlassCard>
-
-        <GlassCard className="bg-white hover:shadow-md transition-shadow">
-          <div className="flex items-center gap-2 mb-6">
-            <Eye className="text-[var(--color-primary)]" />
-            <h2 className="text-xl font-bold text-gray-900">
-              Top Performing Deals
+            <h2 className="text-base font-bold text-gray-900">
+              Popular Products by Affiliate Clicks
             </h2>
+            <Link
+              href={`${ADMIN_BASE}/affiliate-analytics`}
+              className="text-xs font-semibold text-blue-700 hover:underline"
+            >
+              Full Report →
+            </Link>
           </div>
           {topDeals.length > 0 ? (
-            <div className="space-y-4">
+            <div className="space-y-2.5">
               {topDeals.map((deal) => (
                 <div
                   key={deal.id}
-                  className="flex justify-between items-center bg-gray-50 p-3 rounded-lg border border-gray-100"
+                  className="flex items-center justify-between gap-3 p-3 rounded-lg bg-gray-50 border border-gray-100"
                 >
-                  <p className="text-sm font-medium text-gray-900 truncate max-w-[70%]">
-                    {deal.title}
-                  </p>
-                  <span className="text-sm font-bold text-[var(--color-primary)]">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">
+                      {deal.title}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {deal.store?.name} · ₹
+                      {deal.currentPrice.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-blue-700 shrink-0">
                     {deal.clicks} clicks
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 text-sm">Not enough data to display.</p>
+            <p className="text-sm text-gray-500">No deal click data yet.</p>
           )}
-        </GlassCard>
+        </section>
+
+        <section className="bg-white border border-gray-200 rounded-xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-gray-900">
+              Recent Import &amp; Discovery Runs
+            </h2>
+            <Link
+              href={`${ADMIN_BASE}/automation`}
+              className="text-xs font-semibold text-blue-700 hover:underline"
+            >
+              Automation Console →
+            </Link>
+          </div>
+          {recentRuns.length > 0 ? (
+            <div className="space-y-2.5">
+              {recentRuns.map((run) => (
+                <div
+                  key={run.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-lg bg-gray-50 border border-gray-100 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-gray-900">
+                      {run.provider} {run.keyword ? `— ${run.keyword}` : ""}
+                    </p>
+                    <p className="text-gray-500">
+                      Found {run.foundCount} · Created {run.createdCount} ·
+                      Updated {run.updatedCount} · Rejected {run.rejectedCount}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded font-bold ${
+                      run.status === "SUCCESS"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : run.status === "PARTIAL"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-red-100 text-red-700"
+                    }`}
+                  >
+                    {run.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">
+              No discovery runs recorded yet.
+            </p>
+          )}
+        </section>
       </div>
 
-      {/* Automation Dashboard */}
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-          <Activity className="text-blue-500" /> Automation Engine (24h)
+      {/* Automation Engine (24h) */}
+      <section className="space-y-4">
+        <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+          <Activity size={18} className="text-blue-600" /> Price Monitor
+          Activity (24h)
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-          <GlassCard className="flex items-center gap-4 bg-white">
-            <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center">
-              <Clock className="text-blue-500" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Last Run</p>
-              <p className="text-lg font-bold text-gray-900">
-                {lastRun
-                  ? new Date(lastRun.checkedAt).toLocaleTimeString()
-                  : "Never"}
-              </p>
-            </div>
-          </GlassCard>
-          <GlassCard className="flex items-center gap-4 bg-white">
-            <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center">
-              <List className="text-purple-500" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">
-                Products Checked
-              </p>
-              <p className="text-xl font-bold text-gray-900">{totalChecked}</p>
-            </div>
-          </GlassCard>
-          <GlassCard className="flex items-center gap-4 bg-white">
-            <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center">
-              <CheckCircle className="text-green-500" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">
-                Prices Updated
-              </p>
-              <p className="text-xl font-bold text-green-600">{totalUpdated}</p>
-            </div>
-          </GlassCard>
-          <GlassCard className="flex items-center gap-4 bg-white">
-            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center">
-              <AlertTriangle className="text-red-500" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">
-                Failed / Success Rate
-              </p>
-              <p className="text-xl font-bold text-red-600">
-                {totalFailed}{" "}
-                <span className="text-sm text-gray-400">({successRate}%)</span>
-              </p>
-            </div>
-          </GlassCard>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <p className="text-xs text-gray-500 flex items-center gap-1">
+              <Clock size={13} /> Last Check
+            </p>
+            <p className="text-base font-bold text-gray-900 mt-1">
+              {lastRun
+                ? new Date(lastRun.checkedAt).toLocaleString("en-IN")
+                : "Never"}
+            </p>
+          </div>
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <p className="text-xs text-gray-500">Checked (24h)</p>
+            <p className="text-xl font-bold text-gray-900 mt-1">
+              {totalChecked}
+            </p>
+          </div>
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <p className="text-xs text-gray-500">Prices Updated</p>
+            <p className="text-xl font-bold text-emerald-600 mt-1">
+              {totalUpdated}
+            </p>
+          </div>
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <p className="text-xs text-gray-500">Failures / Success Rate</p>
+            <p className="text-xl font-bold text-gray-900 mt-1">
+              {totalFailed}{" "}
+              <span className="text-xs font-semibold text-gray-500">
+                ({successRate}%)
+              </span>
+            </p>
+          </div>
         </div>
 
-        <GlassCard className="bg-white">
-          <h3 className="font-bold text-gray-900 mb-4">Recent Scraper Logs</h3>
+        <div className="bg-white border border-gray-200 rounded-xl p-5">
+          <h3 className="font-bold text-sm text-gray-900 mb-3">
+            Recent Automation Logs
+          </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-xs">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
-                  <th className="py-3 px-4 font-medium rounded-tl-xl">Time</th>
-                  <th className="py-3 px-4 font-medium">Product</th>
-                  <th className="py-3 px-4 font-medium">Store</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  <th className="py-3 px-4 font-medium rounded-tr-xl">
-                    Duration
-                  </th>
+                  <th className="py-2.5 px-3">Time</th>
+                  <th className="py-2.5 px-3">Product</th>
+                  <th className="py-2.5 px-3">Store</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Duration</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {recentLogs.length > 0 ? (
                   recentLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-gray-50/50">
-                      <td className="py-3 px-4">
-                        {new Date(log.checkedAt).toLocaleTimeString()}
+                    <tr key={log.id}>
+                      <td className="py-2.5 px-3">
+                        {new Date(log.checkedAt).toLocaleTimeString("en-IN")}
                       </td>
-                      <td className="py-3 px-4 font-medium line-clamp-1 max-w-[200px]">
+                      <td className="py-2.5 px-3 font-medium max-w-[220px] truncate">
                         {log.deal.title}
                       </td>
-                      <td className="py-3 px-4">{log.store}</td>
-                      <td className="py-3 px-4">
-                        <span
-                          className={`px-2 py-1 rounded text-xs font-bold ${log.status === "PriceUpdated" ? "bg-green-100 text-green-700" : log.status === "Failed" ? "bg-red-100 text-red-700" : "bg-gray-100 text-gray-700"}`}
-                        >
-                          {log.status}
-                        </span>
+                      <td className="py-2.5 px-3">{log.store}</td>
+                      <td className="py-2.5 px-3 font-semibold">
+                        {log.status}
                       </td>
-                      <td className="py-3 px-4 text-gray-500">
+                      <td className="py-2.5 px-3 text-gray-500">
                         {log.duration?.toFixed(2)}s
                       </td>
                     </tr>
@@ -320,15 +361,15 @@ export default async function AdminDashboard() {
                 ) : (
                   <tr>
                     <td colSpan={5} className="py-6 text-center text-gray-500">
-                      No logs found.
+                      No logs recorded yet.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-        </GlassCard>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

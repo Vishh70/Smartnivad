@@ -58,6 +58,7 @@ test.describe("Live Site Audit", () => {
         url.includes("analytics") ||
         url.includes("_vercel") ||
         url.includes("?_rsc=") ||
+        url.includes("&_rsc=") ||
         url.includes("api/auth/session") ||
         url.includes("_next/static");
 
@@ -140,7 +141,7 @@ test.describe("Live Site Audit", () => {
     if (await menuBtn.isVisible()) {
       await menuBtn.click();
       // Ensure drawer opened
-      await expect(page.locator("nav").first()).toBeVisible();
+      await expect(page.locator("nav:visible").first()).toBeVisible();
     }
   });
 

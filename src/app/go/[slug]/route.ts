@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
+import {
+  applyAffiliateTracking,
+  validateSafeRedirectUrl,
+} from "@/lib/affiliate/url-safety";
 
 export async function GET(
   request: Request,
@@ -13,74 +17,97 @@ export async function GET(
       return NextResponse.redirect(new URL("/", request.url));
     }
 
-    // Only allow redirect for PUBLISHED deals or coupons
-    let targetUrl: string | null = null;
+    let rawTargetUrl: string | null = null;
     let entityId: string | null = null;
     let entityType: "DEAL" | "COUPON" | null = null;
+    let storeId: string | null = null;
 
     const deal = await prisma.deal.findFirst({
-      where: { slug: slug, status: "PUBLISHED" },
+      where: { slug, status: "PUBLISHED" },
+      select: {
+        id: true,
+        affiliateUrl: true,
+        storeId: true,
+      },
     });
 
     if (deal && deal.affiliateUrl) {
-      targetUrl = deal.affiliateUrl;
+      rawTargetUrl = deal.affiliateUrl;
       entityId = deal.id;
       entityType = "DEAL";
+      storeId = deal.storeId;
     } else {
       const coupon = await prisma.coupon.findFirst({
-        where: { slug: slug, status: "PUBLISHED" },
+        where: { slug, status: "PUBLISHED" },
+        select: {
+          id: true,
+          affiliateUrl: true,
+          storeId: true,
+        },
       });
       if (coupon && coupon.affiliateUrl) {
-        targetUrl = coupon.affiliateUrl;
+        rawTargetUrl = coupon.affiliateUrl;
         entityId = coupon.id;
         entityType = "COUPON";
+        storeId = coupon.storeId;
       }
     }
 
-    if (!targetUrl || !entityId) {
+    const parsedSafeUrl = validateSafeRedirectUrl(rawTargetUrl);
+    if (!parsedSafeUrl || !entityId) {
       return NextResponse.redirect(new URL("/", request.url));
     }
 
-    const { searchParams } = new URL(request.url);
-    const source = searchParams.get("source") || undefined;
+    // Apply store's active AffiliateLink tracking configuration if configured
+    let finalUrl = parsedSafeUrl.toString();
+    if (storeId) {
+      const activeConfig = await prisma.affiliateLink.findFirst({
+        where: { storeId, isActive: true },
+        orderBy: { updatedAt: "desc" },
+      });
+      if (activeConfig) {
+        finalUrl = applyAffiliateTracking(
+          parsedSafeUrl,
+          activeConfig.trackingParam,
+          activeConfig.trackingId,
+        );
+      }
+    }
 
-    // Do not log unnecessary/sensitive headers. Just IP hash for basic uniqueness.
+    const { searchParams } = new URL(request.url);
+    const source = searchParams.get("source")?.slice(0, 64) || undefined;
+
     const ip =
       request.headers.get("x-forwarded-for") ||
       request.headers.get("x-real-ip") ||
       "unknown";
     const ipHash = crypto.createHash("sha256").update(ip).digest("hex");
 
-    // We do NOT log user-agent or referer fully to preserve privacy/security,
-    // only the required fields as per Phase 38 analytics design
-
     if (entityType === "DEAL") {
-      await prisma.dealClick.create({
-        data: {
-          dealId: entityId,
-          source: source,
-          ipHash: ipHash,
-        },
-      });
-      await prisma.deal.update({
-        where: { id: entityId },
-        data: { clicks: { increment: 1 } },
-      });
+      await Promise.all([
+        prisma.dealClick.create({
+          data: {
+            dealId: entityId,
+            source,
+            path: `/go/${slug}`,
+            ipHash,
+          },
+        }),
+        prisma.deal.update({
+          where: { id: entityId },
+          data: { clicks: { increment: 1 } },
+        }),
+      ]);
     } else if (entityType === "COUPON") {
-      // If we had a couponClick table, we'd write to it here.
-      // For now, just increment the coupon clicks.
       await prisma.coupon.update({
         where: { id: entityId },
         data: { clicks: { increment: 1 } },
       });
     }
 
-    return NextResponse.redirect(targetUrl, 302);
+    return NextResponse.redirect(finalUrl, 302);
   } catch (error) {
     console.error("Click tracking error:", error);
-    // On tracking failure, still redirect to avoid losing the sale
-    // if the deal was found. Wait, if error happens before deal lookup,
-    // we just redirect to home.
     return NextResponse.redirect(new URL("/", request.url));
   }
 }

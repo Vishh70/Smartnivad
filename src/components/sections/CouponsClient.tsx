@@ -1,52 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Copy,
   Check,
   ExternalLink,
   Clock,
-  Tag,
-  Laptop,
-  Smartphone,
-  Headphones,
-  Gamepad2,
+  Search,
+  ShieldCheck,
 } from "lucide-react";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import { GlassCard } from "@/components/ui/GlassCard";
 import type { CouponWithRelations, PrismaCategory, PrismaStore } from "@/types";
-
-const getIcon = (name: string | null) => {
-  switch (name) {
-    case "Laptop":
-      return <Laptop size={13} />;
-    case "Smartphone":
-      return <Smartphone size={13} />;
-    case "Headphones":
-      return <Headphones size={13} />;
-    case "Gamepad2":
-      return <Gamepad2 size={13} />;
-    default:
-      return <Tag size={13} />;
-  }
-};
 
 function CouponCard({
   coupon,
   store,
   cat,
 }: {
-  coupon: CouponWithRelations;
+  coupon: CouponWithRelations & {
+    isVerified?: boolean;
+    instructions?: string | null;
+  };
   store: PrismaStore | undefined;
   cat: PrismaCategory | undefined;
 }) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(coupon.code ?? "");
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+  const handleCopy = async () => {
+    if (!coupon.code) return;
+    try {
+      await navigator.clipboard.writeText(coupon.code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Ignore clipboard failures
+    }
   };
 
   const daysLeft = coupon.expiresAt
@@ -54,93 +42,106 @@ function CouponCard({
     : null;
 
   return (
-    <GlassCard className="flex flex-col gap-0 !p-0 overflow-hidden group">
-      {/* Top colour strip */}
-      <div className="h-1.5 w-full bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-secondary)]" />
-
-      <div className="p-5 flex flex-col gap-3 flex-1">
-        {/* Badges */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {cat && (
-            <span className="flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-[var(--color-primary)]/15 text-[var(--color-primary)] border border-[var(--color-primary)]/20 font-medium">
-              {getIcon(cat.icon)} {cat.name}
-            </span>
-          )}
-          <span className="text-xs px-2.5 py-0.5 rounded-full bg-green-500/15 text-green-400 border border-green-500/20 font-bold">
+    <article className="bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col">
+      <div className="h-1 w-full bg-[#0f2942]" />
+      <div className="p-4 flex flex-col gap-2.5 flex-1">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-xs px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
             {coupon.discountText}
           </span>
+          <div className="flex items-center gap-1.5">
+            {coupon.isVerified !== false && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                <ShieldCheck size={12} /> Verified
+              </span>
+            )}
+            {cat && (
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                {cat.name}
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Title */}
-        <h3 className="text-base font-bold text-gray-900 leading-snug line-clamp-2">
+        <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2">
           {coupon.title}
         </h3>
 
-        {/* Description */}
         {coupon.description && (
-          <p className="text-sm text-gray-600 line-clamp-2">
+          <p className="text-xs text-slate-600 line-clamp-2">
             {coupon.description}
           </p>
         )}
 
-        {/* Store + Expiry */}
-        <div className="flex items-center justify-between text-xs text-gray-500 mt-auto">
-          <span className="font-medium text-gray-700">
+        {coupon.instructions && (
+          <p className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5">
+            <strong>How to apply:</strong> {coupon.instructions}
+          </p>
+        )}
+
+        <div className="flex items-center justify-between text-xs text-slate-500 mt-auto pt-1">
+          <span className="font-bold text-blue-700">
             {store?.name ?? "Store"}
           </span>
           {daysLeft !== null && (
             <span
-              className={`flex items-center gap-1 ${daysLeft <= 1 ? "text-red-400" : "text-gray-600"}`}
+              className={`flex items-center gap-1 font-medium ${
+                daysLeft <= 1 ? "text-red-600" : "text-slate-500"
+              }`}
             >
               <Clock size={11} />
-              {daysLeft <= 0 ? "Expires today!" : `${daysLeft}d left`}
+              {daysLeft <= 0 ? "Expires today" : `${daysLeft}d left`}
             </span>
           )}
         </div>
       </div>
 
-      {/* Code + CTA */}
-      <div className="px-5 pb-5 flex gap-2">
-        <button
-          onClick={handleCopy}
-          className="flex-1 flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl border-2 border-dashed border-[var(--color-primary)]/50 hover:border-[var(--color-primary)] bg-[var(--color-primary)]/5 hover:bg-[var(--color-primary)]/10 transition-all group"
-        >
-          <span className="font-mono text-sm font-bold text-gray-900 tracking-widest">
-            {coupon.code}
-          </span>
-          <span
-            className={`text-xs font-medium transition-colors ${copied ? "text-green-400" : "text-[var(--color-primary)]"}`}
+      <div className="px-4 pb-4 flex gap-2">
+        {coupon.code ? (
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="flex-1 flex items-center justify-between gap-2 px-3 py-2 rounded-md border-2 border-dashed border-blue-400 bg-blue-50/50 hover:bg-blue-50 transition-colors"
           >
-            {copied ? (
-              <>
-                <Check size={14} className="inline" /> Copied!
-              </>
-            ) : (
-              <>
-                <Copy size={14} className="inline" /> Copy
-              </>
-            )}
+            <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 tracking-wider">
+              {coupon.code}
+            </span>
+            <span className="text-xs font-bold text-blue-700 inline-flex items-center gap-1">
+              {copied ? (
+                <>
+                  <Check size={13} className="text-emerald-600" /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy size={13} /> Copy
+                </>
+              )}
+            </span>
+          </button>
+        ) : (
+          <span className="flex-1 flex items-center justify-center px-3 py-2 rounded-md bg-slate-100 text-xs font-semibold text-slate-600">
+            No Code Needed
           </span>
-        </button>
+        )}
         {coupon.affiliateUrl && (
           <a
             href={`/go/${coupon.slug}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center w-11 rounded-xl bg-[var(--color-primary)] hover:bg-purple-500 text-white transition-colors"
+            aria-label={`Activate ${coupon.title}`}
+            className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-md bg-[#ffcc24] hover:bg-[#f2bd0c] text-slate-900 font-bold text-xs"
           >
-            <ExternalLink size={16} />
+            Redeem <ExternalLink size={13} />
           </a>
         )}
       </div>
 
-      {/* Terms */}
       {coupon.terms && (
-        <p className="text-xs text-gray-600 px-5 pb-4 border-t border-[var(--color-glass-border)] pt-3">
+        <p className="text-[11px] text-slate-500 px-4 pb-3 border-t border-slate-100 pt-2.5">
           T&amp;C: {coupon.terms}
         </p>
       )}
-    </GlassCard>
+    </article>
   );
 }
 
@@ -153,144 +154,172 @@ export function CouponsClient({
   stores: PrismaStore[];
   categories: PrismaCategory[];
 }) {
+  const [query, setQuery] = useState("");
   const [activeStore, setActiveStore] = useState("");
   const [activeCategory, setActiveCategory] = useState("");
 
-  const filtered = coupons.filter((c) => {
-    const storeMatch = !activeStore || (c.storeId ?? "") === activeStore;
-    const catMatch = !activeCategory || (c.categoryId ?? "") === activeCategory;
-    return storeMatch && catMatch;
-  });
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return coupons.filter((c) => {
+      const storeMatch = !activeStore || (c.storeId ?? "") === activeStore;
+      const catMatch =
+        !activeCategory || (c.categoryId ?? "") === activeCategory;
+      const qMatch =
+        !q ||
+        c.title.toLowerCase().includes(q) ||
+        (c.code?.toLowerCase().includes(q) ?? false) ||
+        (c.description?.toLowerCase().includes(q) ?? false);
+      return storeMatch && catMatch && qMatch;
+    });
+  }, [coupons, activeStore, activeCategory, query]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 lg:pt-32 pb-12">
-      {/* Header */}
-      <div className="text-center mb-12 p-6 sm:p-12 rounded-3xl bg-gradient-to-r from-[var(--color-primary)]/10 to-[var(--color-secondary)]/10 border border-[var(--color-glass-border)] relative overflow-hidden">
-        <div className="absolute inset-0 blur-3xl bg-gradient-to-r from-[var(--color-primary)]/5 to-[var(--color-secondary)]/5 -z-10" />
-        <div className="text-5xl mb-4">🎟️</div>
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-gray-900 mb-4">
-          Coupons & Promo Codes
-        </h1>
-        <p className="text-gray-700 text-xl max-w-2xl mx-auto">
-          Verified promo codes for top stores. Click to copy — no fake
-          discounts, ever.
-        </p>
-      </div>
+    <div className="bg-[#f6f8fb] min-h-screen px-3 sm:px-5 py-6 text-slate-900">
+      <div className="max-w-[1280px] mx-auto">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex gap-2 text-xs text-slate-600 mb-3"
+        >
+          <Link href="/" className="hover:text-blue-700">
+            Home
+          </Link>
+          <span>/</span>
+          <span className="font-semibold text-slate-700">Coupons</span>
+        </nav>
 
-      {/* Store Filter Tabs */}
-      <div className="mb-6">
-        <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-3">
-          Filter by Store
-        </p>
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => setActiveStore("")}
-            className={`px-5 py-2 rounded-full text-sm font-medium border transition-colors ${!activeStore ? "bg-[var(--color-primary)] border-[var(--color-primary)] text-white" : "bg-black/5 border-[var(--color-glass-border)] text-gray-700 hover:text-gray-900"}`}
-          >
-            All Stores
-          </button>
-          {stores.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setActiveStore(activeStore === s.id ? "" : s.id)}
-              className={`px-5 py-2 rounded-full text-sm font-medium border transition-colors ${activeStore === s.id ? "bg-[var(--color-primary)] border-[var(--color-primary)] text-white" : "bg-black/5 border-[var(--color-glass-border)] text-gray-700 hover:text-gray-900"}`}
-            >
-              {s.name}
-            </button>
-          ))}
+        <div className="bg-white border border-slate-200 rounded-lg p-5 mb-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                Verified Coupons &amp; Promo Codes
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                Click any code to copy and apply at checkout — verified offers
+                with clear terms.
+              </p>
+            </div>
+            <div className="relative w-full md:w-72">
+              <Search
+                size={15}
+                className="absolute left-3 top-2.5 text-slate-400"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search coupons or codes..."
+                aria-label="Search coupons"
+                className="w-full rounded-md border border-slate-300 pl-9 pr-3 py-2 text-sm bg-white"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex gap-1.5 flex-wrap items-center">
+              <span className="text-xs font-bold text-slate-500 mr-1">
+                Store:
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveStore("")}
+                className={`px-3 py-1 rounded-md text-xs font-semibold border ${
+                  !activeStore
+                    ? "bg-[#0f2942] border-[#0f2942] text-white"
+                    : "bg-slate-50 border-slate-200 text-slate-700"
+                }`}
+              >
+                All Stores
+              </button>
+              {stores.map((s) => (
+                <button
+                  type="button"
+                  key={s.id}
+                  onClick={() =>
+                    setActiveStore(activeStore === s.id ? "" : s.id)
+                  }
+                  className={`px-3 py-1 rounded-md text-xs font-semibold border ${
+                    activeStore === s.id
+                      ? "bg-[#0f2942] border-[#0f2942] text-white"
+                      : "bg-slate-50 border-slate-200 text-slate-700"
+                  }`}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-1.5 flex-wrap items-center">
+              <span className="text-xs font-bold text-slate-500 mr-1">
+                Category:
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveCategory("")}
+                className={`px-3 py-1 rounded-md text-xs font-semibold border ${
+                  !activeCategory
+                    ? "bg-blue-700 border-blue-700 text-white"
+                    : "bg-slate-50 border-slate-200 text-slate-700"
+                }`}
+              >
+                All
+              </button>
+              {categories.slice(0, 10).map((c) => (
+                <button
+                  type="button"
+                  key={c.id}
+                  onClick={() =>
+                    setActiveCategory(activeCategory === c.id ? "" : c.id)
+                  }
+                  className={`px-3 py-1 rounded-md text-xs font-semibold border ${
+                    activeCategory === c.id
+                      ? "bg-blue-700 border-blue-700 text-white"
+                      : "bg-slate-50 border-slate-200 text-slate-700"
+                  }`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Category Filter Tabs */}
-      <div className="mb-10">
-        <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-3">
-          Filter by Category
-        </p>
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => setActiveCategory("")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium border transition-colors ${!activeCategory ? "bg-[var(--color-primary)] border-[var(--color-primary)] text-white" : "bg-black/5 border-[var(--color-glass-border)] text-gray-700 hover:text-gray-900"}`}
-          >
-            <Tag size={13} /> All
-          </button>
-          {categories.slice(0, 6).map((c) => (
-            <button
-              key={c.id}
-              onClick={() =>
-                setActiveCategory(activeCategory === c.id ? "" : c.id)
-              }
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium border transition-colors ${activeCategory === c.id ? "bg-[var(--color-primary)] border-[var(--color-primary)] text-white" : "bg-black/5 border-[var(--color-glass-border)] text-gray-700 hover:text-gray-900"}`}
-            >
-              {getIcon(c.icon)} {c.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Results Count */}
-      <div className="flex justify-between items-center mb-6">
-        <p className="text-gray-600 text-sm">
+        <p className="text-xs sm:text-sm text-slate-600 mb-3 font-medium">
           {filtered.length} coupon{filtered.length !== 1 ? "s" : ""} available
         </p>
-      </div>
 
-      {/* Coupon Grid */}
-      {filtered.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((coupon) => {
-            const store = stores.find((s) => s.id === coupon.storeId);
-            const cat = categories.find((c) => c.id === coupon.categoryId);
-            return (
-              <CouponCard
-                key={coupon.id}
-                coupon={coupon}
-                store={store}
-                cat={cat}
-              />
-            );
-          })}
-        </div>
-      ) : (
-        <div className="text-center py-20">
-          <div className="text-5xl mb-4">😕</div>
-          <p className="text-gray-600 text-lg">
-            No coupons match your current filters.
-          </p>
-          <button
-            onClick={() => {
-              setActiveStore("");
-              setActiveCategory("");
-            }}
-            className="mt-4 text-[var(--color-primary)] hover:underline text-sm"
-          >
-            Clear filters
-          </button>
-        </div>
-      )}
-
-      {/* Store Hub Links */}
-      <div className="mt-20 pt-10 border-t border-[var(--color-glass-border)]">
-        <SectionHeading
-          title="Browse Store Hubs"
-          subtitle="See all deals and coupons for each store."
-        />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-8">
-          {stores.map((s) => (
-            <Link
-              key={s.id}
-              href={`/store/${s.slug}`}
-              className="flex flex-col items-center gap-2 p-5 rounded-2xl bg-black/5 border border-[var(--color-glass-border)] hover:border-[var(--color-primary)]/50 hover:bg-black/10 transition-all text-center group"
+        {filtered.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filtered.map((coupon) => {
+              const store = stores.find((s) => s.id === coupon.storeId);
+              const cat = categories.find((c) => c.id === coupon.categoryId);
+              return (
+                <CouponCard
+                  key={coupon.id}
+                  coupon={coupon}
+                  store={store}
+                  cat={cat}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
+            <p className="text-slate-600 text-sm mb-3">
+              No coupons match your current filters.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setActiveStore("");
+                setActiveCategory("");
+              }}
+              className="rounded-md bg-[#0f2942] text-white px-4 py-2 text-xs font-bold"
             >
-              <div className="text-4xl">🏪</div>
-              <span className="text-gray-900 font-semibold text-sm">
-                {s.name}
-              </span>
-              <span className="text-xs text-gray-500 group-hover:text-[var(--color-primary)] transition-colors">
-                View Deals →
-              </span>
-            </Link>
-          ))}
-        </div>
+              Clear Filters
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

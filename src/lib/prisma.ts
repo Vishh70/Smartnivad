@@ -1,3 +1,4 @@
+import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
@@ -19,9 +20,9 @@ export const prisma = (() => {
 
   if (!connectionString) {
     console.warn(
-      "[Prisma] DATABASE_URL is not set. Database operations will fail at runtime."
+      "[Prisma] DATABASE_URL is not set. Database operations will fail at runtime.",
     );
-    
+
     // Return a lazy proxy - only throw when methods are actually called
     return new Proxy({} as PrismaClient, {
       get: (target, prop) => {
@@ -29,18 +30,27 @@ export const prisma = (() => {
           return undefined;
         }
         throw new Error(
-          `[Prisma] DATABASE_URL is required. Cannot access prisma.${String(prop)}()`
+          `[Prisma] DATABASE_URL is required. Cannot access prisma.${String(prop)}()`,
         );
       },
     }) as unknown as PrismaClient;
   }
 
-  const adapter = new PrismaPg({ connectionString });
+  const isLocalPrismaDev =
+    connectionString.includes("localhost:51214") ||
+    connectionString.includes("127.0.0.1:51214");
+
+  const pool = new Pool({
+    connectionString,
+    max: isLocalPrismaDev ? 1 : 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+  });
+
+  const adapter = new PrismaPg(pool);
   const client = new PrismaClient({ adapter });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = client;
-  }
+  globalForPrisma.prisma = client;
 
   return client;
 })();

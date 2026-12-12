@@ -11,7 +11,7 @@ test.describe("Deals & Product Cards", () => {
     await expect(cards.first()).toBeVisible();
 
     // With our deterministic seed data, we know there are deals with discounts
-    const discountBadges = page.getByText(/-\d+%/);
+    const discountBadges = page.getByText(/\d+%\s*OFF|-\d+%/i);
     await expect(discountBadges.first()).toBeVisible();
 
     // Verify the "Save to wishlist" heart button is present and clickable

@@ -39,10 +39,13 @@ export function NewContentForm({
         brief,
         dealIds,
       });
-      if (res.success) {
+      if (res.success && res.id) {
         router.push(
           `/secure-management-zone-8f3a9b2e7c1d4f6a5b8c9d0e2f1a4b7c6d9e8f3a2b1c4d7e6f9a8b5c2d1e4f3a/content/${res.id}/review`,
         );
+      } else {
+        setError(res.error || "Failed to generate content draft.");
+        setLoading(false);
       }
     } catch (err: any) {
       setError(err.message || "An error occurred while generating content.");
