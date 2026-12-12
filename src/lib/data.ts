@@ -449,7 +449,7 @@ export async function queryDeals(filters: DealQueryFilters) {
               : [{ createdAt: "desc" }, { id: "desc" }];
 
   try {
-    const [total, items] = await prisma.$transaction([
+    const [total, items] = await Promise.all([
       prisma.deal.count({ where }),
       prisma.deal.findMany({
         where,

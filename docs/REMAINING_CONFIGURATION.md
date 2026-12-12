@@ -3,35 +3,45 @@
 **Branch:** `feature/dealsmagnet-style-marketplace`
 **Date:** December 12, 2026
 
-No fake credentials, mock production deals, or simulated third-party API sends were committed. Attach the variables below in **Vercel Project Settings -> Environment Variables** (Preview & Production) and GitHub Repository Secrets where needed.
+No fake credentials, mock production deals, or simulated third-party API sends exist in the codebase.
 
-## 1. Required for Hosting & Production Database
+## 1. Hosted PostgreSQL & Hosting Platform (CRITICAL — Unblocks Preview & Production `/api/health` + Catalog)
 
-1. **`DATABASE_URL` & `DIRECT_URL`**: Hosted PostgreSQL connection strings (e.g., Neon / Supabase). After attaching, run:
-   ```bash
-   npx prisma migrate deploy
-   npm run seed   # optional starter categories/stores/brands/sample catalog
-   ```
-2. **`NEXTAUTH_SECRET`**: Cryptographically random 32+ byte secret.
-3. **`NEXTAUTH_URL`**: Exact canonical origin (`https://smartnivad.vercel.app` for Production; preview domain for Preview).
-4. **`CRON_SECRET`**: Bearer secret shared between Vercel Cron (`vercel.json`) and optional GitHub Actions scheduler (`.github/workflows/external-cron.yml` -> repository secret `CRON_SECRET` + `APP_URL`).
-5. **`SUPER_ADMIN_EMAIL` & `SUPER_ADMIN_PASSWORD_HASH`**: Initial admin email and bcrypt hash for `/login`.
+Vercel Preview `/api/health` currently returns **`HTTP 503 {"status":"error","database":"disconnected"}`**.
 
-## 2. Optional AI, Media & Telemetry Keys
+- **Option A (Free PostgreSQL permitting commercial/affiliate usage):**
+  - **Neon** (Free tier: 0.5 GB storage, branching for isolated Preview vs Production DBs): https://neon.tech/
+  - **Supabase** (Free tier: 500 MB Postgres): https://supabase.com/
+  - **Vercel Storage / Marketplace Postgres:** https://vercel.com/marketplace?category=storage
+- **Isolation Requirement:** Configure a **separate** `DATABASE_URL` / `DIRECT_URL` for **Preview** (`feature/dealsmagnet-style-marketplace`) vs **Production** (`main`), then run `npx prisma migrate deploy` (+ optional `npm run seed`) against Preview first.
+- **Required Variables (Vercel Project Settings -> Environment Variables & GitHub Secrets for `.github/workflows/deploy.yml`):**
+  - `DATABASE_URL` (pooled Postgres connection string with SSL enabled, e.g. `?sslmode=require`)
+  - `DIRECT_URL` (direct non-pooled Postgres connection string for `prisma migrate deploy`)
+  - `NEXTAUTH_SECRET` (random 32+ byte secret)
+  - `NEXTAUTH_URL` (`https://smartnivad.vercel.app` for Production; Preview origin for Preview)
+  - `CRON_SECRET` (Bearer secret for `/api/cron/*`)
+  - `SUPER_ADMIN_EMAIL` & `SUPER_ADMIN_PASSWORD_HASH` (bcrypt hash)
+  - **GitHub Deploy Workflow Secrets (`.github/workflows/deploy.yml`):** `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, plus optional `APP_URL` & `CRON_SECRET` if enabling `.github/workflows/external-cron.yml`.
 
-- **`GEMINI_API_KEY`**: Unblocks AI content draft generation (`Admin -> Content Engine`, `/api/ai/chat`, `/api/ai/compare`, `/api/ai/seo`, `/api/ai/summarize`) and `tests/e2e/content-engine.spec.ts:25`. Without it, Content Engine renders an informational setup alert without crashing.
-- **`CLOUDINARY_URL`**: Optional managed image uploads.
-- **`GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET`**: Enables Google OAuth sign-in alongside email/password.
-- **`NEXT_PUBLIC_ENABLE_VERCEL_TELEMETRY="true"`**: Optional flag for `@vercel/analytics` and `@vercel/speed-insights` outside auto-detected Vercel builds.
+## 2. AI Content Generation, Media & OAuth
 
-## 3. Affiliate APIs & Social Broadcast Credentials
+- **Google Gemini AI** (unblocks `tests/e2e/content-engine.spec.ts:45` and Admin Content Engine / `/api/ai/*`):
+  - Register key: https://aistudio.google.com/apikey (`GEMINI_API_KEY`)
+- **Cloudinary** (optional media uploads): https://cloudinary.com/ (`CLOUDINARY_URL`)
+- **Google OAuth** (optional Google sign-in): https://console.cloud.google.com/apis/credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`)
 
-- **Amazon India Creators API:** `AMAZON_CREATORS_CREDENTIAL_ID`, `AMAZON_CREATORS_CREDENTIAL_SECRET`, `AMAZON_ASSOCIATE_TAG` (defaults to `smartnivad-21`). Until set, CSV/manual verified imports operate normally.
-- **Flipkart Affiliate API:** `FLIPKART_AFFILIATE_ID`, `FLIPKART_AFFILIATE_TOKEN`.
-- **Telegram Channel Broadcast:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `SOCIAL_POSTING_ENABLED="true"`.
-- **WhatsApp Business Cloud API:** `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_RECIPIENT_ID`.
-- **Email & Web Push Price Alerts:** `EMAIL_WEBHOOK_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`.
+## 3. Affiliate Networks & Social Notification Channels
 
-## 4. Vercel Hobby Plan Hosting Note
+- **Amazon India Associates / Creators API:** https://affiliate-program.amazon.in/
+  - Variables: `AMAZON_CREATORS_CREDENTIAL_ID`, `AMAZON_CREATORS_CREDENTIAL_SECRET`, `AMAZON_ASSOCIATE_TAG` (defaults to `smartnivad-21`)
+- **Flipkart Affiliate Program:** https://affiliate.flipkart.com/
+  - Variables: `FLIPKART_AFFILIATE_ID`, `FLIPKART_AFFILIATE_TOKEN`
+- **Telegram Bot API:** https://t.me/BotFather
+  - Variables: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `SOCIAL_POSTING_ENABLED="true"`
+- **WhatsApp Business Cloud API:** https://developers.facebook.com/docs/whatsapp/cloud-api/get-started
+  - Variables: `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_RECIPIENT_ID`
+- **Email & Web Push Alerts:** `EMAIL_WEBHOOK_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
 
-All `vercel.json` crons are once-daily (`0 0 * * *`, `0 2 * * *`, `0 4 * * *`, `0 6 * * *`) for Vercel Hobby compatibility. For higher-frequency updates on free hosting, enable the schedule trigger in `.github/workflows/external-cron.yml` (and review Vercel Hobby non-commercial terms before monetizing via affiliate commissions).
+## 4. Vercel Hobby Hosting Plan Compliance Note
+
+All `vercel.json` crons use once-daily schedules (`0 0 * * *`, `0 2 * * *`, `0 4 * * *`, `0 6 * * *`) for Vercel Hobby compatibility, with opt-in `.github/workflows/external-cron.yml` documented for sub-daily updates. Note that **Vercel Hobby is restricted to personal, non-commercial use**; confirm hosting plan eligibility (or upgrade to Vercel Pro when approved) before operating commercial affiliate monetization.

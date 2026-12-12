@@ -22,6 +22,26 @@ test.describe("Affiliate Content Engine - Functional Scenarios", () => {
       await page.waitForURL((url) => !url.toString().includes("/login"));
     });
 
+    test("shows configuration alert without crashing when GEMINI_API_KEY is missing", async ({
+      page,
+    }) => {
+      test.skip(
+        Boolean(process.env.GEMINI_API_KEY?.trim()),
+        "GEMINI_API_KEY is configured; missing-key fallback only applies when unset.",
+      );
+      await page.goto(
+        "/secure-management-zone-8f3a9b2e7c1d4f6a5b8c9d0e2f1a4b7c6d9e8f3a2b1c4d7e6f9a8b5c2d1e4f3a/content/new",
+      );
+      await expect(
+        page.locator('[role="alert"]').filter({ hasText: "GEMINI_API_KEY" }),
+      ).toBeVisible();
+      await page.fill('input[name="title"]', "Missing Gemini Guard Test");
+      await page.fill('textarea[name="brief"]', "Verify graceful fallback.");
+      await page.locator('input[name="dealIds"]').first().check();
+      await page.click('button[type="submit"]');
+      await expect(page.getByText(/requires GEMINI_API_KEY/i)).toBeVisible();
+    });
+
     test("generates draft, processes workflow, prevents invalid transitions", async ({
       page,
     }) => {

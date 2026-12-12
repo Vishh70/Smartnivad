@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, SlidersHorizontal, ArrowUpDown } from "lucide-react";
 import {
   ProductCard,
@@ -37,10 +37,15 @@ export function DealsMagnetFeed({
   const [sort, setSort] = useState("latest");
   const [minDiscount, setMinDiscount] = useState(0);
   const [limit, setLimit] = useState(24);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
 
   const visible = useMemo(() => {
     const words = query.trim().toLowerCase();
-    const now = Date.now();
+    const now = nowMs ?? 0;
     const in24h = now + 24 * 60 * 60 * 1000;
 
     const filtered = deals.filter((d) => {
@@ -50,6 +55,7 @@ export function DealsMagnetFeed({
       if (tab === "FLASH") {
         if (!d.expiresAt) return false;
         const exp = new Date(d.expiresAt).getTime();
+        if (nowMs === null) return exp > Date.now();
         if (!(exp > now && exp < in24h)) return false;
       }
 
@@ -97,7 +103,7 @@ export function DealsMagnetFeed({
       );
     }
     return filtered;
-  }, [deals, query, category, store, sort, minDiscount, tab]);
+  }, [deals, query, category, store, sort, minDiscount, tab, nowMs]);
 
   const tabs: Array<{ id: typeof tab; label: string }> = [
     { id: "all", label: "Latest Deals" },
