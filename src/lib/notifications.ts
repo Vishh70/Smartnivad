@@ -1,9 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import {
-  getAdminRealtimeChannel,
-  getUserRealtimeChannel,
-  publishRealtimeEvent,
-} from "@/lib/realtime";
+import { emitPrivateBusEvent } from "@/lib/realtime";
 import { sendWebPushToUsers } from "@/lib/push";
 
 export interface NotificationDispatchItem {
@@ -70,26 +66,16 @@ export async function dispatchUserNotifications(
     ),
   );
 
-  // Fan out realtime wakeups (never expose sensitive text on public Broadcast)
-  await Promise.all([
-    ...createdRecords.map((notif) =>
-      publishRealtimeEvent(
-        getUserRealtimeChannel(notif.userId),
-        "new_notification",
-        {
-          id: notif.id,
-          createdAt: notif.createdAt.toISOString(),
-        },
-        `user:${notif.userId}`,
-      ),
-    ),
-    publishRealtimeEvent(
-      getAdminRealtimeChannel(),
-      "notifications_dispatched",
-      { count: createdRecords.length },
-      "admin:ops",
-    ),
-  ]);
+  // Emit wakeups strictly to authenticated in-process SSE listeners (never public Broadcast)
+  for (const notif of createdRecords) {
+    emitPrivateBusEvent(`user:${notif.userId}`, "new_notification", {
+      id: notif.id,
+      createdAt: notif.createdAt.toISOString(),
+    });
+  }
+  emitPrivateBusEvent("admin:ops", "notifications_dispatched", {
+    count: createdRecords.length,
+  });
 
   // Send Web Push per distinct message payload
   const groupedByPayload = new Map<

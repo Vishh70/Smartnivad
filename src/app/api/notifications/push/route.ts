@@ -9,7 +9,17 @@ const pushSubscriptionSchema = z.object({
   endpoint: z
     .string()
     .url()
-    .refine((u) => u.startsWith("https://"), "HTTPS endpoint required"),
+    .refine((u) => {
+      try {
+        const parsed = new URL(u);
+        return (
+          parsed.protocol === "https:" &&
+          !["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)
+        );
+      } catch {
+        return false;
+      }
+    }, "Valid public HTTPS push endpoint required"),
   expirationTime: z.number().nullable().optional(),
   keys: z.object({
     p256dh: z.string().min(10),

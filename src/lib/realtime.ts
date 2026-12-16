@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import { EventEmitter } from "events";
 
 const globalForRealtime = globalThis as unknown as {
@@ -16,36 +15,6 @@ export const realtimeBus: EventEmitter = (() => {
 
 export const PUBLIC_DEALS_CHANNEL = "public_deals";
 
-function getSigningSecret(): string {
-  return (
-    process.env.NEXTAUTH_SECRET ||
-    process.env.CRON_SECRET ||
-    "smartnivad-local-realtime-secret"
-  );
-}
-
-/**
- * Generates an opaque, unguessable HMAC-SHA256 channel name scoped to a user ID.
- * Compatible with NextAuth sessions without exposing raw user IDs on public Broadcast.
- */
-export function getUserRealtimeChannel(userId: string): string {
-  const digest = crypto
-    .createHmac("sha256", getSigningSecret())
-    .update(`user:${userId}`)
-    .digest("hex")
-    .slice(0, 24);
-  return `user_notif_${digest}`;
-}
-
-export function getAdminRealtimeChannel(): string {
-  const digest = crypto
-    .createHmac("sha256", getSigningSecret())
-    .update("admin:ops")
-    .digest("hex")
-    .slice(0, 24);
-  return `admin_ops_${digest}`;
-}
-
 export function isSupabaseRealtimeConfigured(): boolean {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -54,24 +23,36 @@ export function isSupabaseRealtimeConfigured(): boolean {
 }
 
 /**
- * Publishes an event both to the local in-process SSE bus and (when configured)
- * to Supabase Realtime Broadcast over HTTPS REST without opening a WebSocket.
+ * Emits a private event strictly to the in-process authenticated SSE bus.
+ * Never broadcasts private user or admin signals onto public Supabase channels.
  */
-export async function publishRealtimeEvent(
-  channel: string,
+export function emitPrivateBusEvent(
+  busKey: string,
   event: string,
   payload: Record<string, unknown>,
-  localBusKey?: string,
+): void {
+  realtimeBus.emit(busKey, {
+    event,
+    payload,
+    timestamp: Date.now(),
+  });
+}
+
+/**
+ * Publishes a strictly public catalog update (no sensitive or user-specific data)
+ * to both the local SSE bus and Supabase Realtime Broadcast over HTTPS REST.
+ */
+export async function publishPublicDealEvent(
+  event: "deal_updated" | "deals_expired",
+  payload: Record<string, unknown>,
 ): Promise<void> {
-  // 1. Emit to local SSE listeners immediately
-  realtimeBus.emit(localBusKey || channel, {
-    channel,
+  realtimeBus.emit(PUBLIC_DEALS_CHANNEL, {
+    channel: PUBLIC_DEALS_CHANNEL,
     event,
     payload,
     timestamp: Date.now(),
   });
 
-  // 2. Broadcast via Supabase Realtime REST API if configured
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const apiKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -96,7 +77,7 @@ export async function publishRealtimeEvent(
       body: JSON.stringify({
         messages: [
           {
-            topic: channel,
+            topic: PUBLIC_DEALS_CHANNEL,
             event,
             payload,
           },
@@ -109,12 +90,12 @@ export async function publishRealtimeEvent(
 
     if (!res.ok) {
       console.warn(
-        `[Realtime] Supabase broadcast returned ${res.status} for ${channel}:${event}`,
+        `[Realtime] Supabase broadcast returned ${res.status} for ${PUBLIC_DEALS_CHANNEL}:${event}`,
       );
     }
   } catch (err) {
     console.warn(
-      "[Realtime] Supabase broadcast skipped/failed (falling back to SSE):",
+      "[Realtime] Supabase broadcast skipped/failed (falling back to snapshot sync):",
       err instanceof Error ? err.message : err,
     );
   }

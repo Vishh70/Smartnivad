@@ -10,7 +10,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { AdminLiveSnapshot } from "@/lib/admin-telemetry";
-import { getSupabaseRealtimeClient } from "@/lib/realtime-client";
 
 export function AdminLiveMonitor({
   initialSnapshot,
@@ -20,7 +19,6 @@ export function AdminLiveMonitor({
   const [snapshot, setSnapshot] = useState<AdminLiveSnapshot>(initialSnapshot);
   const [isLive, setIsLive] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [realtimeChannel, setRealtimeChannel] = useState<string | null>(null);
 
   const fetchSnapshot = useCallback(async () => {
     setRefreshing(true);
@@ -29,13 +27,8 @@ export function AdminLiveMonitor({
       if (!res.ok) return;
       const data = (await res.json()) as {
         snapshot?: AdminLiveSnapshot;
-        channel?: string;
-        supabaseEnabled?: boolean;
       };
       if (data.snapshot) setSnapshot(data.snapshot);
-      if (data.supabaseEnabled && data.channel) {
-        setRealtimeChannel(data.channel);
-      }
     } catch {
       // Ignore transient errors
     } finally {
@@ -63,13 +56,8 @@ export function AdminLiveMonitor({
         try {
           const data = JSON.parse((event as MessageEvent).data) as {
             snapshot?: AdminLiveSnapshot;
-            channel?: string;
-            supabaseEnabled?: boolean;
           };
           if (data.snapshot) setSnapshot(data.snapshot);
-          if (data.supabaseEnabled && data.channel) {
-            setRealtimeChannel(data.channel);
-          }
         } catch {
           // Ignore malformed event
         }
@@ -109,40 +97,6 @@ export function AdminLiveMonitor({
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [fetchSnapshot]);
-
-  useEffect(() => {
-    if (!realtimeChannel) return;
-    let cancelled = false;
-    type SupabaseClientType = NonNullable<
-      Awaited<ReturnType<typeof getSupabaseRealtimeClient>>
-    >;
-    let activeClient: SupabaseClientType | null = null;
-    let activeChannel: ReturnType<SupabaseClientType["channel"]> | null = null;
-
-    void getSupabaseRealtimeClient().then((supabase) => {
-      if (cancelled || !supabase) return;
-      activeClient = supabase;
-      activeChannel = supabase
-        .channel(realtimeChannel)
-        .on("broadcast", { event: "price_monitor_completed" }, () => {
-          void fetchSnapshot();
-        })
-        .on("broadcast", { event: "notifications_dispatched" }, () => {
-          void fetchSnapshot();
-        })
-        .on("broadcast", { event: "clean_expired_completed" }, () => {
-          void fetchSnapshot();
-        })
-        .subscribe();
-    });
-
-    return () => {
-      cancelled = true;
-      if (activeClient && activeChannel) {
-        void activeClient.removeChannel(activeChannel);
-      }
-    };
-  }, [realtimeChannel, fetchSnapshot]);
 
   const {
     systemHealth,

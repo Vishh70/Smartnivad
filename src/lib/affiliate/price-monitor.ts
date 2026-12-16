@@ -14,11 +14,7 @@ import {
   type PriceFreshnessStatus,
 } from "./price-freshness";
 import { evaluateDealQualityAndRisk } from "./deal-verifier";
-import {
-  getAdminRealtimeChannel,
-  PUBLIC_DEALS_CHANNEL,
-  publishRealtimeEvent,
-} from "@/lib/realtime";
+import { emitPrivateBusEvent, publishPublicDealEvent } from "@/lib/realtime";
 
 export interface PriceMonitorResult {
   processed: number;
@@ -191,7 +187,7 @@ export async function runPriceMonitoring(
           failures: deal.consecutiveFailures,
           priorityScore: evaluation.score,
         });
-        void publishRealtimeEvent(PUBLIC_DEALS_CHANNEL, "deal_updated", {
+        void publishPublicDealEvent("deal_updated", {
           id: deal.id,
           slug: deal.slug,
           dealType: DealType.EXPIRED,
@@ -395,7 +391,7 @@ export async function runPriceMonitoring(
             status = "PriceUpdated";
             updated++;
 
-            void publishRealtimeEvent(PUBLIC_DEALS_CHANNEL, "deal_updated", {
+            void publishPublicDealEvent("deal_updated", {
               id: deal.id,
               slug: deal.slug,
               currentPrice: verifiedNewPrice!,
@@ -425,7 +421,7 @@ export async function runPriceMonitoring(
             unchanged++;
 
             if (stockChanged || deal.isPriceStale) {
-              void publishRealtimeEvent(PUBLIC_DEALS_CHANNEL, "deal_updated", {
+              void publishPublicDealEvent("deal_updated", {
                 id: deal.id,
                 slug: deal.slug,
                 currentPrice: deal.currentPrice,
@@ -523,20 +519,15 @@ export async function runPriceMonitoring(
 
     const totalDurationMs = Math.round(performance.now() - startTime);
 
-    void publishRealtimeEvent(
-      getAdminRealtimeChannel(),
-      "price_monitor_completed",
-      {
-        processed: selected.length,
-        skippedCooldown,
-        updated,
-        unchanged,
-        failed,
-        expired,
-        durationMs: totalDurationMs,
-      },
-      "admin:ops",
-    );
+    emitPrivateBusEvent("admin:ops", "price_monitor_completed", {
+      processed: selected.length,
+      skippedCooldown,
+      updated,
+      unchanged,
+      failed,
+      expired,
+      durationMs: totalDurationMs,
+    });
 
     return {
       processed: selected.length,

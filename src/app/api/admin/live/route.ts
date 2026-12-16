@@ -2,11 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAdminLiveSnapshot } from "@/lib/admin-telemetry";
-import {
-  getAdminRealtimeChannel,
-  isSupabaseRealtimeConfigured,
-  realtimeBus,
-} from "@/lib/realtime";
+import { realtimeBus } from "@/lib/realtime";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -47,11 +43,7 @@ export async function GET(req: NextRequest) {
   if (mode !== "stream" && !accept.includes("text/event-stream")) {
     try {
       const snapshot = await getAdminLiveSnapshot();
-      return NextResponse.json({
-        snapshot,
-        channel: getAdminRealtimeChannel(),
-        supabaseEnabled: isSupabaseRealtimeConfigured(),
-      });
+      return NextResponse.json({ snapshot });
     } catch (err) {
       console.error("[API /admin/live] Error:", err);
       return NextResponse.json(
@@ -81,11 +73,7 @@ export async function GET(req: NextRequest) {
         try {
           const snapshot = await getAdminLiveSnapshot();
           safeEnqueue(
-            `event: snapshot\ndata: ${JSON.stringify({
-              snapshot,
-              channel: getAdminRealtimeChannel(),
-              supabaseEnabled: isSupabaseRealtimeConfigured(),
-            })}\n\n`,
+            `event: snapshot\ndata: ${JSON.stringify({ snapshot })}\n\n`,
           );
         } catch (err) {
           console.warn(

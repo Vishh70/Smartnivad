@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { getUserRealtimeChannel, publishRealtimeEvent } from "@/lib/realtime";
+import { emitPrivateBusEvent } from "@/lib/realtime";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -44,12 +44,9 @@ export async function PATCH(req: NextRequest) {
       data: { read: true },
     });
 
-    void publishRealtimeEvent(
-      getUserRealtimeChannel(user.id),
-      "notifications_read",
-      { id: body.id || "all" },
-      `user:${user.id}`,
-    );
+    emitPrivateBusEvent(`user:${user.id}`, "notifications_read", {
+      id: body.id || "all",
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {

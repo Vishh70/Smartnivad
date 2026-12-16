@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { PUBLIC_DEALS_CHANNEL, publishRealtimeEvent } from "@/lib/realtime";
+import { publishPublicDealEvent } from "@/lib/realtime";
 
 const dealSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -219,7 +219,7 @@ export async function updateDeal(formData: FormData) {
     },
   });
 
-  void publishRealtimeEvent(PUBLIC_DEALS_CHANNEL, "deal_updated", {
+  void publishPublicDealEvent("deal_updated", {
     id: updatedDeal.id,
     slug: updatedDeal.slug,
     currentPrice: updatedDeal.currentPrice,

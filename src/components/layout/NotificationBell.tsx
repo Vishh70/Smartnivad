@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { useSession } from "next-auth/react";
-import { getSupabaseRealtimeClient } from "@/lib/realtime-client";
 
 interface NotificationItem {
   id: string;
@@ -39,7 +38,6 @@ export function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLive, setIsLive] = useState(false);
-  const [realtimeChannel, setRealtimeChannel] = useState<string | null>(null);
   const bcRef = useRef<BroadcastChannel | null>(null);
 
   const fetchLatest = useCallback(async () => {
@@ -88,7 +86,6 @@ export function NotificationBell() {
     if (!session?.user) {
       setNotifications([]);
       setIsLive(false);
-      setRealtimeChannel(null);
       return;
     }
 
@@ -123,14 +120,9 @@ export function NotificationBell() {
         try {
           const data = JSON.parse((event as MessageEvent).data) as {
             notifications?: NotificationItem[];
-            channel?: string;
-            supabaseEnabled?: boolean;
           };
           if (Array.isArray(data.notifications)) {
             setNotifications(data.notifications);
-          }
-          if (data.supabaseEnabled && data.channel) {
-            setRealtimeChannel(data.channel);
           }
         } catch {
           // Ignore malformed event
@@ -212,42 +204,6 @@ export function NotificationBell() {
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [session?.user, fetchLatest]);
-
-  // Optional Supabase Realtime Broadcast wakeup on user's HMAC-signed channel
-  useEffect(() => {
-    if (!realtimeChannel || !session?.user) return;
-    let cancelled = false;
-    type SupabaseClientType = NonNullable<
-      Awaited<ReturnType<typeof getSupabaseRealtimeClient>>
-    >;
-    let activeClient: SupabaseClientType | null = null;
-    let activeChannel: ReturnType<SupabaseClientType["channel"]> | null = null;
-
-    void getSupabaseRealtimeClient().then((supabase) => {
-      if (cancelled || !supabase) return;
-      activeClient = supabase;
-      activeChannel = supabase
-        .channel(realtimeChannel)
-        .on("broadcast", { event: "new_notification" }, () => {
-          void fetchLatest();
-        })
-        .on("broadcast", { event: "notifications_read" }, () => {
-          void fetchLatest();
-        })
-        .subscribe((status) => {
-          if (!cancelled && status === "SUBSCRIBED") {
-            setIsLive(true);
-          }
-        });
-    });
-
-    return () => {
-      cancelled = true;
-      if (activeClient && activeChannel) {
-        void activeClient.removeChannel(activeChannel);
-      }
-    };
-  }, [realtimeChannel, session?.user, fetchLatest]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 

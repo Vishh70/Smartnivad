@@ -1,8 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  getAdminRealtimeChannel,
-  getUserRealtimeChannel,
-} from "@/lib/realtime";
+import { emitPrivateBusEvent, realtimeBus } from "@/lib/realtime";
 
 const mockFindManyNotif = vi.fn();
 const mockCreateNotif = vi.fn();
@@ -31,21 +28,20 @@ vi.mock("web-push", () => ({
 describe("Phase 2: Realtime & Notifications", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.NEXTAUTH_SECRET = "test-secret-for-unit-tests";
   });
 
-  it("derives opaque HMAC user channels without leaking raw user IDs", () => {
-    const ch1 = getUserRealtimeChannel("user_secret_123");
-    const ch2 = getUserRealtimeChannel("user_secret_123");
-    const chOther = getUserRealtimeChannel("user_secret_456");
-    const adminCh = getAdminRealtimeChannel();
+  it("emits private notifications strictly on in-process authenticated SSE bus", () => {
+    const received: Array<{ event?: string; payload?: unknown }> = [];
+    const listener = (evt: { event?: string; payload?: unknown }) => {
+      received.push(evt);
+    };
 
-    expect(ch1).toBe(ch2);
-    expect(ch1).not.toBe(chOther);
-    expect(ch1).not.toContain("user_secret_123");
-    expect(ch1.startsWith("user_notif_")).toBe(true);
-    expect(adminCh.startsWith("admin_ops_")).toBe(true);
-    expect(adminCh).not.toBe(ch1);
+    realtimeBus.on("user:u1", listener);
+    emitPrivateBusEvent("user:u1", "new_notification", { id: "n1" });
+    realtimeBus.off("user:u1", listener);
+
+    expect(received).toHaveLength(1);
+    expect(received[0].event).toBe("new_notification");
   });
 
   it("deduplicates notifications within the recent window", async () => {

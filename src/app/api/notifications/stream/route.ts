@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import {
-  getUserRealtimeChannel,
-  isSupabaseRealtimeConfigured,
-  realtimeBus,
-} from "@/lib/realtime";
+import { realtimeBus } from "@/lib/realtime";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -68,8 +64,6 @@ export async function GET(req: NextRequest) {
             sendEvent("snapshot", {
               notifications,
               unreadCount,
-              channel: getUserRealtimeChannel(userId),
-              supabaseEnabled: isSupabaseRealtimeConfigured(),
             });
           } else if (notifications.length > 0) {
             sendEvent("notifications", {
