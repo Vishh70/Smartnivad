@@ -41,7 +41,7 @@ Or in Vercel Dashboard: **Deployments → Select previous production deployment 
 
 ### C. Preview Deployment Verification Checklist (Before Production Promotion)
 
-1. Run [scripts/supabase-rls-hardening.sql](../scripts/supabase-rls-hardening.sql) idempotently in the Supabase SQL Editor so Postgres Row Level Security (`ENABLE ROW LEVEL SECURITY`) is active on all `public` tables and private tables deny `anon`/`authenticated` PostgREST access.
+1. Run [scripts/supabase-rls-hardening.sql](../scripts/supabase-rls-hardening.sql) **in your Staging Supabase database first** and verify Prisma owner-role access, NextAuth logins, and public catalog reads before applying to Production (rollback SQL is included at the bottom of the script).
 2. Deploy `feature/realtime-upgrade` as a Vercel Preview deployment.
 3. Verify `/api/health` returns `200 OK` (`database: "connected"`).
 4. Verify unauthenticated calls to `/api/admin/live`, `/api/notifications/stream`, and `/api/social/metrics` return `401`.

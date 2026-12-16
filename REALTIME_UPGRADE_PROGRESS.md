@@ -55,7 +55,7 @@
 
 - **Dependency Vulnerabilities Resolved:** Upgraded `@sentry/nextjs`, `vitest`, and `@vitest/coverage-v8`, plus targeted `package.json` `overrides` (`tmp`, `postcss`, `effect`, `css-what`, `semver`, `glob`, `minimatch`) -> `0` vulnerabilities.
 - **Realtime Authorization Hardening:** Eliminated private `user_notif_*` / `admin_ops_*` Supabase Broadcast channels and removed secret channel names from SSE snapshots and client components; restricted Supabase Realtime Broadcast solely to public `PUBLISHED` catalog changes (`public_deals`). Added `scripts/supabase-rls-hardening.sql` to enforce Postgres RLS across all `public` tables.
-- **Web Push Validation:** Hardened `POST /api/notifications/push` to reject non-HTTPS endpoints and loopback hosts (`localhost`, `127.0.0.1`, `::1`).
+- **Web Push SSRF Hardening:** Hardened `POST /api/notifications/push` and `src/lib/push.ts` to require `https:` port 443, reject private/reserved/metadata IPv4/IPv6 ranges and `.internal`/`.local` hosts, verify public DNS resolution prior to subscription/send, and bind `web-push` to a custom SSRF-safe `https.Agent` (with `timeout: 5000` and no automatic redirect following).
 - **Bundle Size Analysis:** Verified `0 B` of SmartNivad/Supabase application code sits in `rootMainFiles`; the `348.17 KB` uncompressed (`101.92 KB` gzipped) size is strictly Next.js 15 App Router + React 19 DOM core runtime chunks (`4bd1b696`, `7802`, `webpack`, `main-app`), matching the pre-upgrade `main` baseline (`347.59 KB`).
 
 ---

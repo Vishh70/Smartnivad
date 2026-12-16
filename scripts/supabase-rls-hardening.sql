@@ -1,7 +1,13 @@
 -- =============================================================================
 -- SmartNivad: Supabase PostgreSQL Row-Level Security (RLS) Hardening
 -- =============================================================================
--- Run in Supabase SQL Editor on your hosted Supabase PostgreSQL project.
+-- STAGING-FIRST WORKFLOW (Do NOT run blindly on Production):
+--   1. Run this script first on your Staging / Preview Supabase database.
+--   2. Verify Prisma queries (via `DATABASE_URL` / `postgres` owner role), NextAuth
+--      logins, notifications, price-monitor cron, and public catalog reads work.
+--   3. Verify `anon` / `authenticated` REST calls cannot read private tables.
+--   4. Only then apply to Production during a verified release window.
+--
 -- Ensures all tables in the exposed `public` schema have RLS enabled so the
 -- Supabase Data API (`anon` / `authenticated` keys) CANNOT access private user,
 -- auth, notification, alert, queue, or admin tables.
@@ -125,3 +131,17 @@ CREATE POLICY "public_read_price_history"
         AND d.status = 'PUBLISHED'
     )
   );
+
+-- =============================================================================
+-- Rollback Reference (only run manually if RLS policies block an integration)
+-- =============================================================================
+-- DROP POLICY IF EXISTS "public_read_published_deals" ON public."Deal";
+-- DROP POLICY IF EXISTS "public_read_categories" ON public."Category";
+-- DROP POLICY IF EXISTS "public_read_stores" ON public."Store";
+-- DROP POLICY IF EXISTS "public_read_brands" ON public."Brand";
+-- DROP POLICY IF EXISTS "public_read_published_coupons" ON public."Coupon";
+-- DROP POLICY IF EXISTS "public_read_price_history" ON public."PriceHistory";
+--
+-- To revert table RLS flags on a specific table if needed:
+-- ALTER TABLE public."Deal" DISABLE ROW LEVEL SECURITY;
+-- (Repeat only for affected tables; never leave private auth/token tables open.)

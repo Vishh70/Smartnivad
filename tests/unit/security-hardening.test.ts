@@ -4,6 +4,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
 const mockGetCurrentUser = vi.fn();
+const mockDnsLookup = vi.fn();
+
+vi.mock("node:dns/promises", () => ({
+  lookup: (...args: unknown[]) => mockDnsLookup(...args),
+  default: {
+    lookup: (...args: unknown[]) => mockDnsLookup(...args),
+  },
+}));
 
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: (...args: unknown[]) => mockGetCurrentUser(...args),
@@ -87,17 +95,63 @@ describe("Phase 9: Security Hardening & Authorization Regression", () => {
     expect(unauthDel.status).toBe(401);
 
     mockGetCurrentUser.mockResolvedValue({ id: "u1", role: "user" });
-    const httpSub = await POST(
+    const invalidEndpoints = [
+      "http://insecure.example.com/push",
+      "https://localhost/push",
+      "https://127.0.0.1/push",
+      "https://10.0.0.5/push",
+      "https://172.16.0.10/push",
+      "https://192.168.1.1/push",
+      "https://169.254.169.254/latest/meta-data",
+      "https://[::1]/push",
+      "https://[::ffff:127.0.0.1]/push",
+      "https://metadata.google.internal/computeMetadata",
+      "https://fcm.googleapis.com:8443/fcm/send/abc",
+    ];
+
+    for (const endpoint of invalidEndpoints) {
+      const badRes = await POST(
+        new NextRequest("http://localhost:3000/api/notifications/push", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint,
+            keys: { p256dh: "1234567890abcdef", auth: "12345678" },
+          }),
+        }),
+      );
+      expect(badRes.status, `Expected 400 for ${endpoint}`).toBe(400);
+    }
+
+    // DNS rebinding / private DNS resolution check
+    mockDnsLookup.mockResolvedValueOnce([{ address: "127.0.0.1", family: 4 }]);
+    const rebindRes = await POST(
       new NextRequest("http://localhost:3000/api/notifications/push", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          endpoint: "http://insecure.example.com/push",
+          endpoint: "https://rebind.evil.example/push",
           keys: { p256dh: "1234567890abcdef", auth: "12345678" },
         }),
       }),
     );
-    expect(httpSub.status).toBe(400);
+    expect(rebindRes.status).toBe(400);
+
+    // Valid public Web Push endpoint resolves to a public IP and succeeds
+    mockDnsLookup.mockResolvedValueOnce([
+      { address: "142.250.190.46", family: 4 },
+    ]);
+    const validRes = await POST(
+      new NextRequest("http://localhost:3000/api/notifications/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          endpoint: "https://fcm.googleapis.com/fcm/send/sample-token",
+          keys: { p256dh: "1234567890abcdef", auth: "12345678" },
+        }),
+      }),
+    );
+    expect(validRes.status).toBe(200);
   });
 
   it("rejects cron requests without valid Bearer CRON_SECRET", async () => {

@@ -1,3 +1,7 @@
+import dns from "node:dns";
+import { lookup as dnsLookupAsync } from "node:dns/promises";
+import https from "node:https";
+import net from "node:net";
 import * as webpush from "web-push";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -40,13 +44,172 @@ function ensureVapid(): boolean {
   return true;
 }
 
+function extractMappedIpv4FromIpv6(ip: string): string | null {
+  const clean = ip.toLowerCase().split("%")[0];
+  if (clean.startsWith("::ffff:")) {
+    const tail = clean.slice(7);
+    if (net.isIPv4(tail)) return tail;
+    const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(tail);
+    if (hexMatch) {
+      const hi = parseInt(hexMatch[1], 16);
+      const lo = parseInt(hexMatch[2], 16);
+      return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    }
+  }
+  return null;
+}
+
+export function isPrivateOrReservedIp(rawIp: string): boolean {
+  const ip = rawIp.trim().toLowerCase().split("%")[0];
+
+  if (net.isIPv4(ip)) {
+    const parts = ip.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+    const [a, b, c] = parts;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 169 && b === 254) return true; // Link-local / Cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+    if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+    if (a === 192 && b === 88 && c === 99) return true;
+    if (a === 192 && b === 168) return true; // RFC1918
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a === 198 && b === 51 && c === 100) return true;
+    if (a === 203 && b === 0 && c === 113) return true;
+    return false;
+  }
+
+  if (net.isIPv6(ip)) {
+    const mappedV4 = extractMappedIpv4FromIpv6(ip);
+    if (mappedV4) return isPrivateOrReservedIp(mappedV4);
+    if (ip === "::" || ip === "::1") return true;
+    if (ip.startsWith("fc") || ip.startsWith("fd")) return true; // ULA fc00::/7
+    if (
+      ip.startsWith("fe8") ||
+      ip.startsWith("fe9") ||
+      ip.startsWith("fea") ||
+      ip.startsWith("feb")
+    ) {
+      return true; // Link-local fe80::/10
+    }
+    if (ip.startsWith("ff")) return true; // Multicast
+    if (ip.startsWith("2001:db8:") || ip.startsWith("2001:0db8:")) return true;
+    return false;
+  }
+
+  return true;
+}
+
+function extractCleanHost(parsed: URL): string {
+  const rawHost = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+  return rawHost.startsWith("[") && rawHost.endsWith("]")
+    ? rawHost.slice(1, -1)
+    : rawHost;
+}
+
+export function isSafePushEndpoint(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.port !== "" && parsed.port !== "443") return false;
+
+    const host = extractCleanHost(parsed);
+    if (!host) return false;
+    if (net.isIP(host) !== 0) {
+      return !isPrivateOrReservedIp(host);
+    }
+
+    if (
+      !host.includes(".") ||
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      host.endsWith(".localdomain") ||
+      host.endsWith(".arpa")
+    ) {
+      return false;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolves the push endpoint hostname via DNS and verifies every resolved
+ * IP address is publicly routable (mitigates DNS rebinding & internal SSRF).
+ */
+export async function verifyPublicPushEndpointDns(
+  rawUrl: string,
+): Promise<boolean> {
+  if (!isSafePushEndpoint(rawUrl)) return false;
+
+  const host = extractCleanHost(new URL(rawUrl));
+  if (net.isIP(host) !== 0) {
+    return !isPrivateOrReservedIp(host);
+  }
+
+  try {
+    const records = await dnsLookupAsync(host, { all: true });
+    if (!records || records.length === 0) return false;
+    return records.every((record) => !isPrivateOrReservedIp(record.address));
+  } catch {
+    return false;
+  }
+}
+
+const ssrfSafePushAgent = new https.Agent({
+  lookup: (hostname, options, callback) => {
+    dns.lookup(hostname, options, (err, address, family) => {
+      if (err) {
+        callback(err, "", 4);
+        return;
+      }
+
+      if (Array.isArray(address)) {
+        const publicRecords = address.filter(
+          (entry) => !isPrivateOrReservedIp(entry.address),
+        );
+        if (
+          publicRecords.length !== address.length ||
+          publicRecords.length === 0
+        ) {
+          callback(
+            new Error(
+              "SSRF blocked: push endpoint resolved to private/reserved IP",
+            ),
+            "",
+            4,
+          );
+          return;
+        }
+        callback(null, address as unknown as string, family);
+        return;
+      }
+
+      if (!address || isPrivateOrReservedIp(address)) {
+        callback(
+          new Error(
+            "SSRF blocked: push endpoint resolved to private/reserved IP",
+          ),
+          "",
+          4,
+        );
+        return;
+      }
+
+      callback(null, address, family);
+    });
+  },
+});
+
 function isValidSubscription(raw: unknown): raw is StoredPushSubscription {
   if (!raw || typeof raw !== "object") return false;
   const sub = raw as Record<string, unknown>;
-  if (
-    typeof sub.endpoint !== "string" ||
-    !sub.endpoint.startsWith("https://")
-  ) {
+  if (typeof sub.endpoint !== "string" || !isSafePushEndpoint(sub.endpoint)) {
     return false;
   }
   const keys = sub.keys as Record<string, unknown> | undefined;
@@ -105,9 +268,23 @@ export async function sendWebPushToUsers(
       }
 
       try {
+        const dnsAllowed = await verifyPublicPushEndpointDns(
+          pref.pushSubscription.endpoint,
+        );
+        if (!dnsAllowed) {
+          console.warn(
+            `[WebPush] Blocked or unresolvable endpoint for user ${pref.userId}`,
+          );
+          return;
+        }
+
+        // `web-push` uses Node `https.request` directly (no automatic 3xx redirect following),
+        // and `ssrfSafePushAgent` re-validates resolved IPs at connect time to prevent DNS rebinding.
         await webpush.sendNotification(pref.pushSubscription, encodedPayload, {
           TTL: 3600,
           urgency: "normal",
+          timeout: 5000,
+          agent: ssrfSafePushAgent,
         });
         sent++;
       } catch (err: unknown) {

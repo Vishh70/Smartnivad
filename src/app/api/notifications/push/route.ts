@@ -3,23 +3,20 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { isWebPushConfigured } from "@/lib/push";
+import {
+  isSafePushEndpoint,
+  isWebPushConfigured,
+  verifyPublicPushEndpointDns,
+} from "@/lib/push";
 
 const pushSubscriptionSchema = z.object({
   endpoint: z
     .string()
     .url()
-    .refine((u) => {
-      try {
-        const parsed = new URL(u);
-        return (
-          parsed.protocol === "https:" &&
-          !["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)
-        );
-      } catch {
-        return false;
-      }
-    }, "Valid public HTTPS push endpoint required"),
+    .refine(
+      (u) => isSafePushEndpoint(u),
+      "Valid public HTTPS push endpoint required",
+    ),
   expirationTime: z.number().nullable().optional(),
   keys: z.object({
     p256dh: z.string().min(10),
@@ -58,6 +55,17 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Invalid subscription" },
+        { status: 400 },
+      );
+    }
+
+    const dnsVerified = await verifyPublicPushEndpointDns(parsed.data.endpoint);
+    if (!dnsVerified) {
+      return NextResponse.json(
+        {
+          error:
+            "Push endpoint must resolve to a publicly routable HTTPS push service",
+        },
         { status: 400 },
       );
     }

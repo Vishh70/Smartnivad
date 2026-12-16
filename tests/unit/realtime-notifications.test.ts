@@ -25,6 +25,15 @@ vi.mock("web-push", () => ({
   sendNotification: (...args: unknown[]) => mockSendNotification(...args),
 }));
 
+vi.mock("node:dns/promises", () => ({
+  lookup: vi.fn().mockResolvedValue([{ address: "93.184.216.34", family: 4 }]),
+  default: {
+    lookup: vi
+      .fn()
+      .mockResolvedValue([{ address: "93.184.216.34", family: 4 }]),
+  },
+}));
+
 describe("Phase 2: Realtime & Notifications", () => {
   beforeEach(() => {
     vi.clearAllMocks();
