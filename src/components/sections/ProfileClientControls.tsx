@@ -37,8 +37,110 @@ export function ProfileClientControls({
   const [alerts, setAlerts] = useState<AlertItem[]>(initialAlerts);
   const [pref, setPref] = useState<NotificationPref>(initialPref);
   const [saving, setSaving] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatusText, setPushStatusText] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const urlBase64ToUint8Array = (base64String: string) => {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding)
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
+  const handleWebPushToggle = async (enable: boolean) => {
+    setPushStatusText(null);
+    setErrorMsg(null);
+    setPushBusy(true);
+
+    try {
+      if (!enable) {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = await reg?.pushManager?.getSubscription();
+          await sub?.unsubscribe();
+        }
+        await fetch("/api/notifications/push", { method: "DELETE" });
+        setPref((p) => ({ ...p, webPushEnabled: false }));
+        setPushStatusText("Browser push notifications disabled.");
+        return;
+      }
+
+      if (
+        typeof window === "undefined" ||
+        !("Notification" in window) ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window)
+      ) {
+        setErrorMsg("Web Push is not supported in this browser.");
+        return;
+      }
+
+      const permission =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+
+      if (permission !== "granted") {
+        setPref((p) => ({ ...p, webPushEnabled: false }));
+        setErrorMsg(
+          "Browser notification permission was denied. Enable it in browser site settings.",
+        );
+        return;
+      }
+
+      const cfgRes = await fetch("/api/notifications/push");
+      const cfg = (await cfgRes.json()) as {
+        configured?: boolean;
+        publicKey?: string | null;
+      };
+
+      if (!cfgRes.ok || !cfg.configured || !cfg.publicKey) {
+        setPref((p) => ({ ...p, webPushEnabled: true }));
+        setPushStatusText(
+          "Permission granted. Server VAPID keys are not configured yet; in-app live alerts remain active.",
+        );
+        return;
+      }
+
+      const registration = await navigator.serviceWorker.ready;
+      const existing = await registration.pushManager.getSubscription();
+      const subscription =
+        existing ||
+        (await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(cfg.publicKey),
+        }));
+
+      const saveRes = await fetch("/api/notifications/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription.toJSON()),
+      });
+
+      if (!saveRes.ok) {
+        const errData = (await saveRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setErrorMsg(errData.error || "Failed to register push subscription.");
+        return;
+      }
+
+      setPref((p) => ({ ...p, webPushEnabled: true }));
+      setPushStatusText("Web Push alerts enabled on this device.");
+    } catch {
+      setErrorMsg("Could not configure browser push notifications.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const removeAlert = async (id: string) => {
     const prev = alerts;
@@ -186,19 +288,25 @@ export function ProfileClientControls({
             />
           </label>
 
-          <label className="flex items-center justify-between p-2.5 rounded border border-slate-200 cursor-pointer">
-            <span className="font-semibold text-slate-800">
-              Web Push Alerts
-            </span>
-            <input
-              type="checkbox"
-              checked={pref.webPushEnabled}
-              onChange={(e) =>
-                setPref((p) => ({ ...p, webPushEnabled: e.target.checked }))
-              }
-              className="h-4 w-4 accent-blue-700"
-            />
-          </label>
+          <div className="p-2.5 rounded border border-slate-200 space-y-1">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold text-slate-800">
+                Web Push Alerts {pushBusy ? "(Updating...)" : ""}
+              </span>
+              <input
+                type="checkbox"
+                disabled={pushBusy}
+                checked={pref.webPushEnabled}
+                onChange={(e) => void handleWebPushToggle(e.target.checked)}
+                className="h-4 w-4 accent-blue-700"
+              />
+            </label>
+            {pushStatusText && (
+              <p className="text-[11px] text-emerald-700 font-medium">
+                {pushStatusText}
+              </p>
+            )}
+          </div>
 
           <label className="flex items-center justify-between p-2.5 rounded border border-slate-200 cursor-pointer">
             <span className="font-semibold text-slate-800">

@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { DealType, OfferVerificationStatus } from "@prisma/client";
+import {
+  getAdminRealtimeChannel,
+  PUBLIC_DEALS_CHANNEL,
+  publishRealtimeEvent,
+} from "@/lib/realtime";
 
 export const maxDuration = 30;
 
@@ -37,6 +42,23 @@ export async function GET(request: Request) {
         active: false,
       },
     });
+
+    if (expiredDeals.count > 0) {
+      void publishRealtimeEvent(PUBLIC_DEALS_CHANNEL, "deals_expired", {
+        count: expiredDeals.count,
+        timestamp: now.toISOString(),
+      });
+    }
+
+    void publishRealtimeEvent(
+      getAdminRealtimeChannel(),
+      "clean_expired_completed",
+      {
+        cleanedDeals: expiredDeals.count,
+        cleanedOffers: expiredOffers.count,
+      },
+      "admin:ops",
+    );
 
     return NextResponse.json({
       success: true,

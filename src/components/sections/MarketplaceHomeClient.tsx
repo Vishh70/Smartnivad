@@ -6,6 +6,7 @@ import {
   ProductCard,
   type DealCardProduct,
 } from "@/components/sections/ProductCard";
+import { useLiveDealsSync } from "@/hooks/useLiveDealsSync";
 
 type HomeFeedDeal = DealCardProduct & {
   category?: { name: string; slug: string } | null;
@@ -50,6 +51,15 @@ export function MarketplaceHomeClient({
   stores,
   saleEvents,
 }: MarketplaceHomeClientProps) {
+  const combinedDeals = [
+    ...active,
+    ...featuredDeals.filter((f) => !active.some((a) => a.id === f.id)),
+  ];
+  const { syncedDeals } = useLiveDealsSync(combinedDeals);
+  const syncedById = new Map(syncedDeals.map((d) => [d.id, d]));
+  const syncedActive = active.map((d) => syncedById.get(d.id) || d);
+  const syncedFeatured = featuredDeals.map((d) => syncedById.get(d.id) || d);
+
   return (
     <div className="min-h-screen bg-[#f6f8fb] text-slate-900">
       {/* Compact Community & Discovery Strip */}
@@ -110,7 +120,7 @@ export function MarketplaceHomeClient({
 
         {/* Primary Tabbed Deals Feed */}
         <DealsMagnetFeed
-          deals={active}
+          deals={syncedActive}
           categories={categories}
           stores={stores}
         />
@@ -228,7 +238,7 @@ export function MarketplaceHomeClient({
         </section>
 
         {/* Featured Deals (if available) */}
-        {featuredDeals.length > 0 && (
+        {syncedFeatured.length > 0 && (
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
@@ -242,7 +252,7 @@ export function MarketplaceHomeClient({
               </Link>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {featuredDeals.map((deal) => (
+              {syncedFeatured.map((deal) => (
                 <ProductCard key={deal.id} product={deal} />
               ))}
             </div>

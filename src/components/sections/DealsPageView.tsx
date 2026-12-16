@@ -5,6 +5,7 @@ import {
   ProductCard,
   type DealCardProduct,
 } from "@/components/sections/ProductCard";
+import { useLiveDealsSync } from "@/hooks/useLiveDealsSync";
 
 type TaxonomyItem = { id: string; slug: string; name: string };
 
@@ -47,6 +48,8 @@ export function DealsPageView({
   prevUrl,
   nextUrl,
 }: DealsPageViewProps) {
+  const { syncedDeals, isLiveConnected } = useLiveDealsSync(items);
+
   return (
     <div className="bg-[#f6f8fb] min-h-screen px-3 sm:px-5 py-6 text-slate-900">
       <div className="max-w-[1280px] mx-auto">
@@ -67,9 +70,17 @@ export function DealsPageView({
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                 {pageTitle}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500">
-                {total.toLocaleString("en-IN")} active deal
-                {total !== 1 ? "s" : ""} across SmartNivad
+              <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
+                <span>
+                  {total.toLocaleString("en-IN")} active deal
+                  {total !== 1 ? "s" : ""} across SmartNivad
+                </span>
+                {isLiveConnected && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Live
+                  </span>
+                )}
               </p>
             </div>
             <Link
@@ -180,10 +191,10 @@ export function DealsPageView({
           </form>
         </div>
 
-        {items.length > 0 ? (
+        {syncedDeals.length > 0 ? (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-              {items.map((deal) => (
+              {syncedDeals.map((deal) => (
                 <ProductCard key={deal.id} product={deal} />
               ))}
             </div>

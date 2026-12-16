@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ProductCard } from "@/components/sections/ProductCard";
 import { Heart, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useLiveDealsSync } from "@/hooks/useLiveDealsSync";
 
 interface WishlistDeal {
   id: string;
@@ -18,6 +19,8 @@ interface WishlistDeal {
   affiliateUrl: string;
   dealType: string;
   isTrending: boolean;
+  inStock?: boolean;
+  isPriceStale?: boolean;
   createdAt: string;
   expiresAt: string | null;
   store: { name: string } | null;
@@ -28,6 +31,7 @@ export default function WishlistPage() {
   const { savedDealIds, totalSaved } = useWishlist();
   const [deals, setDeals] = useState<WishlistDeal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { syncedDeals, isLiveConnected } = useLiveDealsSync(deals);
 
   useEffect(() => {
     if (savedDealIds.length === 0) {
@@ -69,8 +73,16 @@ export default function WishlistPage() {
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
               My Wishlist
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500">
-              {totalSaved} {totalSaved === 1 ? "item" : "items"} saved
+            <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
+              <span>
+                {totalSaved} {totalSaved === 1 ? "item" : "items"} saved
+              </span>
+              {isLiveConnected && totalSaved > 0 && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Prices
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -86,7 +98,7 @@ export default function WishlistPage() {
           </div>
         )}
 
-        {!isLoading && deals.length === 0 && (
+        {!isLoading && syncedDeals.length === 0 && (
           <div className="bg-white border border-slate-200 rounded-lg flex flex-col items-center justify-center text-center py-16 px-4">
             <Heart size={36} className="text-slate-300 mb-3" />
             <h2 className="text-lg font-bold text-slate-900 mb-1">
@@ -105,9 +117,9 @@ export default function WishlistPage() {
           </div>
         )}
 
-        {!isLoading && deals.length > 0 && (
+        {!isLoading && syncedDeals.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-            {deals.map((deal) => (
+            {syncedDeals.map((deal) => (
               <ProductCard key={deal.id} product={deal} />
             ))}
           </div>

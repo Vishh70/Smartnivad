@@ -61,6 +61,83 @@ export async function generateWithFallback(
     : new Error("All AI models failed");
 }
 
+export interface StreamOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  onChunk: (text: string) => void;
+}
+
+/**
+ * Streams AI tokens progressively via @google/generative-ai generateContentStream
+ * with model fallback, abort cancellation, and timeout protection.
+ */
+export async function streamWithFallback(
+  prompt: string,
+  systemInstruction: string | undefined,
+  options: StreamOptions,
+): Promise<{ model: string; fullText: string }> {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error("GEMINI_API_KEY is not configured");
+  }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  let lastError: unknown;
+
+  for (const modelName of MODELS) {
+    if (options.signal?.aborted) {
+      throw new Error("Request aborted");
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onParentAbort = () => controller.abort();
+    options.signal?.addEventListener("abort", onParentAbort, { once: true });
+
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        systemInstruction,
+      });
+
+      const streamResult = await model.generateContentStream(prompt, {
+        signal: controller.signal,
+      });
+
+      let fullText = "";
+      for await (const chunk of streamResult.stream) {
+        if (controller.signal.aborted) {
+          throw new Error("Stream aborted or timed out");
+        }
+        const piece = chunk.text();
+        if (piece) {
+          fullText += piece;
+          options.onChunk(piece);
+        }
+      }
+
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onParentAbort);
+      return { model: modelName, fullText };
+    } catch (error: unknown) {
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onParentAbort);
+      if (options.signal?.aborted) {
+        throw error instanceof Error ? error : new Error("Request cancelled");
+      }
+      console.warn(
+        `[AI Stream] Model ${modelName} failed:`,
+        error instanceof Error ? error.message : error,
+      );
+      lastError = error;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All AI streaming models failed");
+}
+
 export interface DealInsights {
   summary: string;
   pros: string[];

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { getAdminLiveSnapshot } from "@/lib/admin-telemetry";
+import { AdminLiveMonitor } from "@/components/admin/AdminLiveMonitor";
 import {
   Tags,
   List,
@@ -9,9 +11,7 @@ import {
   Users,
   MousePointerClick,
   AlertTriangle,
-  Activity,
   CheckCircle,
-  Clock,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,6 @@ export default async function AdminDashboard() {
   await requireAdmin();
 
   const now = new Date();
-  const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const [
     totalDeals,
@@ -38,13 +37,9 @@ export default async function AdminDashboard() {
     categoriesCount,
     usersCount,
     totalClicksAgg,
-    lastRun,
-    totalChecked,
-    totalUpdated,
-    totalFailed,
     recentRuns,
-    recentLogs,
     topDeals,
+    liveSnapshot,
   ] = await Promise.all([
     prisma.deal.count(),
     prisma.deal.count({
@@ -64,35 +59,16 @@ export default async function AdminDashboard() {
     prisma.category.count(),
     prisma.user.count(),
     prisma.deal.aggregate({ _sum: { clicks: true } }),
-    prisma.automationLog.findFirst({ orderBy: { checkedAt: "desc" } }),
-    prisma.automationLog.count({ where: { checkedAt: { gte: last24h } } }),
-    prisma.automationLog.count({
-      where: { status: "PriceUpdated", checkedAt: { gte: last24h } },
-    }),
-    prisma.automationLog.count({
-      where: {
-        status: { in: ["Failed", "FailedCheck", "Error"] },
-        checkedAt: { gte: last24h },
-      },
-    }),
     prisma.discoveryRun.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
-    prisma.automationLog.findMany({
-      orderBy: { checkedAt: "desc" },
-      take: 6,
-      include: { deal: { select: { title: true } } },
-    }),
     prisma.deal.findMany({
       orderBy: { clicks: "desc" },
       take: 5,
       include: { store: { select: { name: true } } },
     }),
+    getAdminLiveSnapshot(),
   ]);
 
   const totalClicks = totalClicksAgg._sum.clicks ?? 0;
-  const successRate =
-    totalChecked > 0
-      ? Math.round(((totalChecked - totalFailed) / totalChecked) * 100)
-      : 100;
 
   const kpis = [
     {
@@ -284,92 +260,8 @@ export default async function AdminDashboard() {
         </section>
       </div>
 
-      {/* Automation Engine (24h) */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-          <Activity size={18} className="text-blue-600" /> Price Monitor
-          Activity (24h)
-        </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-gray-200 rounded-xl p-4">
-            <p className="text-xs text-gray-500 flex items-center gap-1">
-              <Clock size={13} /> Last Check
-            </p>
-            <p className="text-base font-bold text-gray-900 mt-1">
-              {lastRun
-                ? new Date(lastRun.checkedAt).toLocaleString("en-IN")
-                : "Never"}
-            </p>
-          </div>
-          <div className="bg-white border border-gray-200 rounded-xl p-4">
-            <p className="text-xs text-gray-500">Checked (24h)</p>
-            <p className="text-xl font-bold text-gray-900 mt-1">
-              {totalChecked}
-            </p>
-          </div>
-          <div className="bg-white border border-gray-200 rounded-xl p-4">
-            <p className="text-xs text-gray-500">Prices Updated</p>
-            <p className="text-xl font-bold text-emerald-600 mt-1">
-              {totalUpdated}
-            </p>
-          </div>
-          <div className="bg-white border border-gray-200 rounded-xl p-4">
-            <p className="text-xs text-gray-500">Failures / Success Rate</p>
-            <p className="text-xl font-bold text-gray-900 mt-1">
-              {totalFailed}{" "}
-              <span className="text-xs font-semibold text-gray-500">
-                ({successRate}%)
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-xl p-5">
-          <h3 className="font-bold text-sm text-gray-900 mb-3">
-            Recent Automation Logs
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50 text-gray-600">
-                <tr>
-                  <th className="py-2.5 px-3">Time</th>
-                  <th className="py-2.5 px-3">Product</th>
-                  <th className="py-2.5 px-3">Store</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Duration</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {recentLogs.length > 0 ? (
-                  recentLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td className="py-2.5 px-3">
-                        {new Date(log.checkedAt).toLocaleTimeString("en-IN")}
-                      </td>
-                      <td className="py-2.5 px-3 font-medium max-w-[220px] truncate">
-                        {log.deal.title}
-                      </td>
-                      <td className="py-2.5 px-3">{log.store}</td>
-                      <td className="py-2.5 px-3 font-semibold">
-                        {log.status}
-                      </td>
-                      <td className="py-2.5 px-3 text-gray-500">
-                        {log.duration?.toFixed(2)}s
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="py-6 text-center text-gray-500">
-                      No logs recorded yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+      {/* Live Automation & Operations Monitor */}
+      <AdminLiveMonitor initialSnapshot={liveSnapshot} />
     </div>
   );
 }

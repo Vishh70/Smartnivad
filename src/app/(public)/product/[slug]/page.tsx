@@ -18,6 +18,7 @@ import { SafeImage } from "@/components/ui/SafeImage";
 import { WishlistButton } from "@/components/ui/WishlistButton";
 import { CountdownTimer } from "@/components/ui/CountdownTimer";
 import { CardOffersSection } from "@/components/ui/CardOffersSection";
+import { LiveProductPriceBox } from "@/components/ui/LiveProductPriceBox";
 import {
   ShareDealButtons,
   CompactShareIcon,
@@ -104,9 +105,6 @@ export default async function ProductPage({
   const origLabel = hasOriginal
     ? `₹${formatNumber(product.originalPrice)}`
     : "";
-  const totalSavings = hasOriginal
-    ? Math.round(product.originalPrice - product.currentPrice)
-    : 0;
 
   const isExpired =
     product.dealType === "EXPIRED" ||
@@ -343,41 +341,24 @@ export default async function ProductPage({
               </div>
 
               {/* Price Box */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 mb-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <div>
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                      Offer Price
-                    </div>
-                    <div className="flex flex-wrap items-baseline gap-2.5">
-                      <span className="text-3xl sm:text-4xl font-black text-slate-900">
-                        {priceLabel}
-                      </span>
-                      {origLabel && (
-                        <del className="text-base sm:text-lg text-slate-400">
-                          {origLabel}
-                        </del>
-                      )}
-                      {product.discount > 0 && !product.isPriceStale && (
-                        <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
-                          {product.discount}% OFF
-                        </span>
-                      )}
-                    </div>
-                    {totalSavings > 0 && (
-                      <p className="text-xs font-semibold text-emerald-700 mt-1">
-                        Total Savings: ₹{formatNumber(totalSavings)}
-                      </p>
-                    )}
-                  </div>
-
-                  {product.isPriceStale && (
-                    <span className="text-xs font-semibold text-amber-800 bg-amber-100 px-2.5 py-1 rounded">
-                      Price pending re-verification
-                    </span>
-                  )}
-                </div>
-
+              <LiveProductPriceBox
+                initialDeal={{
+                  id: product.id,
+                  title: product.title,
+                  slug: product.slug,
+                  currentPrice: product.currentPrice,
+                  originalPrice: product.originalPrice,
+                  discount: product.discount,
+                  dealType: product.dealType,
+                  inStock: product.inStock,
+                  isPriceStale: product.isPriceStale,
+                  consecutiveFailures: product.consecutiveFailures,
+                  lastCheckedAt: product.lastCheckedAt,
+                  lastSuccessfulCheckAt: product.lastSuccessfulCheckAt,
+                  expiresAt: product.expiresAt,
+                }}
+              />
+              <div>
                 {hasFutureExpiry && (
                   <div className="mt-3 pt-3 border-t border-slate-200">
                     <CountdownTimer
