@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { DealType, OfferVerificationStatus } from "@prisma/client";
+import { emitPrivateBusEvent, publishPublicDealEvent } from "@/lib/realtime";
 
 export const maxDuration = 30;
 
@@ -36,6 +37,18 @@ export async function GET(request: Request) {
         verificationStatus: OfferVerificationStatus.EXPIRED,
         active: false,
       },
+    });
+
+    if (expiredDeals.count > 0) {
+      void publishPublicDealEvent("deals_expired", {
+        count: expiredDeals.count,
+        timestamp: now.toISOString(),
+      });
+    }
+
+    emitPrivateBusEvent("admin:ops", "clean_expired_completed", {
+      cleanedDeals: expiredDeals.count,
+      cleanedOffers: expiredOffers.count,
     });
 
     return NextResponse.json({

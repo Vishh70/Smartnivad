@@ -14,8 +14,16 @@ export async function createContentDraftAction(data: {
   type: ContentType;
   brief: string;
   dealIds: string[];
-}) {
+}): Promise<{ success: boolean; id?: string; error?: string }> {
   await requireAdmin();
+
+  if (!process.env.GEMINI_API_KEY) {
+    return {
+      success: false,
+      error:
+        "AI content generation requires GEMINI_API_KEY to be configured on the server.",
+    };
+  }
 
   let slug = data.title
     .toLowerCase()
@@ -33,9 +41,10 @@ export async function createContentDraftAction(data: {
     "login",
   ];
   if (RESERVED_SLUGS.includes(slug)) {
-    throw new Error(
-      `The title generates a reserved slug '${slug}'. Please change the title.`,
-    );
+    return {
+      success: false,
+      error: `The title generates a reserved slug '${slug}'. Please change the title.`,
+    };
   }
 
   // Handle collision
@@ -44,36 +53,43 @@ export async function createContentDraftAction(data: {
     slug = `${slug}-${Date.now().toString().slice(-4)}`;
   }
 
-  // Run AI generation (this can take a few seconds)
-  const aiResult = await generateContentDraft(
-    data.title,
-    data.brief,
-    data.dealIds,
-  );
+  try {
+    // Run AI generation
+    const aiResult = await generateContentDraft(
+      data.title,
+      data.brief,
+      data.dealIds,
+    );
 
-  const content = await prisma.content.create({
-    data: {
-      title: data.title,
-      slug,
-      type: data.type,
-      brief: data.brief,
-      status: "DRAFT",
-      aiJson: aiResult,
-      seoTitle: aiResult.seoTitle,
-      seoDesc: aiResult.seoDesc,
-      products: {
-        create: data.dealIds.map((id, index) => ({
-          deal: { connect: { id } },
-          order: index,
-        })),
+    const content = await prisma.content.create({
+      data: {
+        title: data.title,
+        slug,
+        type: data.type,
+        brief: data.brief,
+        status: "DRAFT",
+        aiJson: aiResult,
+        seoTitle: aiResult.seoTitle,
+        seoDesc: aiResult.seoDesc,
+        products: {
+          create: data.dealIds.map((id, index) => ({
+            deal: { connect: { id } },
+            order: index,
+          })),
+        },
       },
-    },
-  });
+    });
 
-  revalidatePath(
-    "/secure-management-zone-8f3a9b2e7c1d4f6a5b8c9d0e2f1a4b7c6d9e8f3a2b1c4d7e6f9a8b5c2d1e4f3a/content",
-  );
-  return { success: true, id: content.id };
+    revalidatePath(
+      "/secure-management-zone-8f3a9b2e7c1d4f6a5b8c9d0e2f1a4b7c6d9e8f3a2b1c4d7e6f9a8b5c2d1e4f3a/content",
+    );
+    return { success: true, id: content.id };
+  } catch (err: unknown) {
+    const message =
+      err instanceof Error ? err.message : "Failed to generate content draft.";
+    console.error("[createContentDraftAction]", message);
+    return { success: false, error: message };
+  }
 }
 
 export async function updateContentStatusAction(

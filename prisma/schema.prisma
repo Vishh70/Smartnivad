@@ -76,13 +76,19 @@ model Deal {
   reviewQueue            Boolean        @default(false)
   sourceUrl              String?
   reviewReason           String?
+  specifications         Json?
+  reviewCount            Int            @default(0)
+  isPrime                Boolean        @default(false)
+  saleEventId            String?
 
   category     Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   store        Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
   brand        Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  saleEvent    SaleEvent?     @relation(fields: [saleEventId], references: [id], onDelete: SetNull)
   couponLinks  Coupon[]
   wishlistedBy WishlistItem[]
   priceHistory PriceHistory[]
+  priceAlerts  PriceAlert[]
   clickEvents  DealClick[]
 
   viewHistory     ViewHistory[]
@@ -95,10 +101,14 @@ model Deal {
   @@index([categoryId])
   @@index([storeId])
   @@index([brandId])
+  @@index([saleEventId])
   @@index([isFeatured])
   @@index([isTrending])
   @@index([dealType])
   @@index([status])
+  @@index([status, inStock, createdAt])
+  @@index([currentPrice])
+  @@index([rating])
   @@index([discount])
   @@index([clicks])
   @@index([createdAt])
@@ -110,35 +120,41 @@ model Deal {
 }
 
 model Category {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  name        String
-  icon        String?
-  description String?  @db.Text
-  seoTitle    String?
-  seoDesc     String?  @db.Text
-  deals       Deal[]
-  coupons     Coupon[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  name          String
+  icon          String?
+  description   String?    @db.Text
+  seoTitle      String?
+  seoDesc       String?    @db.Text
+  parentId      String?
+  parent        Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  subcategories Category[] @relation("CategoryHierarchy")
+  deals         Deal[]
+  coupons       Coupon[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   @@index([slug])
+  @@index([parentId])
 }
 
 model Store {
-  id               String   @id @default(cuid())
-  slug             String   @unique
+  id               String          @id @default(cuid())
+  slug             String          @unique
   name             String
   logoUrl          String?
   website          String?
   affiliateBaseUrl String?
-  description      String?  @db.Text
+  description      String?         @db.Text
   seoTitle         String?
-  seoDesc          String?  @db.Text
+  seoDesc          String?         @db.Text
   deals            Deal[]
   coupons          Coupon[]
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  saleEvents       SaleEvent[]
+  affiliateLinks   AffiliateLink[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@index([slug])
 }
@@ -166,6 +182,8 @@ model Coupon {
   discountText String
   description  String?       @db.Text
   terms        String?       @db.Text
+  instructions String?       @db.Text
+  isVerified   Boolean       @default(true)
   affiliateUrl String
   status       PublishStatus @default(PUBLISHED)
   expiresAt    DateTime?
@@ -184,6 +202,7 @@ model Coupon {
   @@index([slug])
   @@index([storeId])
   @@index([categoryId])
+  @@index([status, expiresAt])
 }
 
 model PriceHistory {
@@ -277,17 +296,20 @@ model NewsletterSubscriber {
 }
 
 model User {
-  id              String           @id @default(cuid())
-  name            String?
-  email           String?          @unique
-  emailVerified   DateTime?
-  image           String?
-  role            Role             @default(USER)
-  accounts        Account[]
-  sessions        Session[]
-  wishlist        WishlistItem[]
-  wishlistFolders WishlistFolder[]
-  notifications   Notification[]
+  id                     String                  @id @default(cuid())
+  name                   String?
+  email                  String?                 @unique
+  emailVerified          DateTime?
+  image                  String?
+  password               String?
+  role                   Role                    @default(USER)
+  accounts               Account[]
+  sessions               Session[]
+  wishlist               WishlistItem[]
+  wishlistFolders        WishlistFolder[]
+  notifications          Notification[]
+  priceAlerts            PriceAlert[]
+  notificationPreference NotificationPreference?
 
   viewHistory ViewHistory[]
   createdAt   DateTime      @default(now())
@@ -646,5 +668,107 @@ model ImportQueueItem {
   @@index([status])
   @@index([sourceUrl])
   @@index([createdAt])
+}
+
+// ─── Sale Events, Alerts, Affiliate & Governance ──────────────────────────────
+
+model SaleEvent {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  description String?       @db.Text
+  bannerUrl   String?
+  storeId     String?
+  store       Store?        @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  startDate   DateTime
+  endDate     DateTime
+  status      PublishStatus @default(PUBLISHED)
+  isFeatured  Boolean       @default(false)
+  seoTitle    String?
+  seoDesc     String?       @db.Text
+  deals       Deal[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([slug])
+  @@index([storeId])
+  @@index([status, startDate, endDate])
+}
+
+model PriceAlert {
+  id          String    @id @default(cuid())
+  userId      String
+  dealId      String
+  targetPrice Float
+  isActive    Boolean   @default(true)
+  triggeredAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dealId])
+  @@index([dealId, isActive])
+  @@index([userId])
+}
+
+model AffiliateLink {
+  id            String   @id @default(cuid())
+  storeId       String
+  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name          String
+  baseUrl       String
+  trackingParam String
+  trackingId    String
+  isActive      Boolean  @default(true)
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([storeId])
+  @@index([isActive])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String   @db.Text
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminEmail String
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([adminEmail])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+model NotificationPreference {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailEnabled     Boolean  @default(true)
+  webPushEnabled   Boolean  @default(false)
+  whatsappPhone    String?
+  whatsappOptIn    Boolean  @default(false)
+  telegramOptIn    Boolean  @default(false)
+  minDiscount      Int      @default(30)
+  pushSubscription Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 

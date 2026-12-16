@@ -2,6 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { getProvider } from "./registry";
 import { DiscoveredProduct } from "./types";
 import { PublishStatus, DealType } from "@prisma/client";
+import {
+  canonicalizeAffiliateUrl,
+  evaluateDealQualityAndRisk,
+} from "./deal-verifier";
 
 export interface DiscoveryOptions {
   keywords?: string[];
@@ -181,31 +185,58 @@ export async function runProductDiscovery(
         ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100)
         : 0;
 
-    // Check for review queue conditions
-    let needsReview = false;
-    let reviewReason: string | null = null;
+    // Check for review queue conditions + intelligent anomaly scoring
+    const quality = evaluateDealQualityAndRisk({
+      currentPrice,
+      originalPrice,
+      discount: calculatedDiscount,
+      inStock: product.inStock,
+      rating: product.rating,
+    });
 
-    if (calculatedDiscount > 85) {
+    let needsReview = quality.shouldQueueForReview;
+    let reviewReason: string | null = quality.reviewReason;
+
+    if (!product.imageUrl || !product.imageUrl.startsWith("http")) {
       needsReview = true;
-      reviewReason = `Extremely high discount of ${calculatedDiscount}% detected; flagged for manual check`;
-    } else if (!product.imageUrl || !product.imageUrl.startsWith("http")) {
-      needsReview = true;
-      reviewReason = "Missing valid product image";
+      reviewReason = reviewReason
+        ? `${reviewReason}; Missing valid product image`
+        : "Missing valid product image";
     }
 
     if (needsReview) {
       reviewQueueCount++;
     }
 
-    // 3. Duplicate Detection: Check existing product by externalId or canonical URL
-    const existing = await prisma.deal.findFirst({
+    // 3. Duplicate Detection: Check existing product by externalId, affiliateUrl, or canonical URL
+    const canonicalUrl = canonicalizeAffiliateUrl(product.affiliateUrl);
+    let existing = await prisma.deal.findFirst({
       where: {
         OR: [
           { externalId: product.externalId },
           { affiliateUrl: product.affiliateUrl },
+          ...(product.canonicalUrl
+            ? [{ affiliateUrl: product.canonicalUrl }]
+            : []),
         ],
       },
     });
+
+    if (!existing && defaultStore) {
+      const sameTitleCandidate = await prisma.deal.findFirst({
+        where: {
+          storeId: defaultStore.id,
+          title: { equals: product.title, mode: "insensitive" },
+        },
+      });
+      if (
+        sameTitleCandidate &&
+        canonicalizeAffiliateUrl(sameTitleCandidate.affiliateUrl) ===
+          canonicalUrl
+      ) {
+        existing = sameTitleCandidate;
+      }
+    }
 
     if (existing) {
       // Product exists -> Update existing product instead of creating duplicate

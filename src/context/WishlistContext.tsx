@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 interface WishlistContextType {
   savedDealIds: string[];
@@ -15,12 +21,14 @@ const WishlistContext = createContext<WishlistContextType | undefined>(
 );
 
 const STORAGE_KEY = "smartnivad_wishlist_v1";
+const CHANNEL_NAME = "smartnivad_wishlist";
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const [savedDealIds, setSavedDealIds] = useState<string[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const bcRef = useRef<BroadcastChannel | null>(null);
 
-  // Hydrate from localStorage on mount
+  // Hydrate from localStorage on mount and listen for cross-tab changes
   useEffect(() => {
     try {
       const localData = localStorage.getItem(STORAGE_KEY);
@@ -31,14 +39,45 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       console.error("Failed to parse wishlist from local storage", e);
     }
     setIsHydrated(true);
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && event.newValue) {
+        try {
+          const parsed = JSON.parse(event.newValue);
+          if (Array.isArray(parsed)) setSavedDealIds(parsed);
+        } catch {
+          // Ignore malformed storage payload
+        }
+      }
+    };
+
+    window.addEventListener("storage", onStorage);
+
+    let bc: BroadcastChannel | null = null;
+    if ("BroadcastChannel" in window) {
+      bc = new BroadcastChannel(CHANNEL_NAME);
+      bcRef.current = bc;
+      bc.onmessage = (event) => {
+        if (Array.isArray(event.data)) {
+          setSavedDealIds(event.data as string[]);
+        }
+      };
+    }
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      bc?.close();
+      bcRef.current = null;
+    };
   }, []);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Sync to localStorage whenever state changes (but only after hydration to prevent overwriting)
+  // Sync to localStorage & other tabs whenever state changes
   useEffect(() => {
     if (isHydrated) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedDealIds));
+      bcRef.current?.postMessage(savedDealIds);
     }
   }, [savedDealIds, isHydrated]);
 

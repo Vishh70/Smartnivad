@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ProductCard } from "@/components/sections/ProductCard";
 import { Heart, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useLiveDealsSync } from "@/hooks/useLiveDealsSync";
 
 interface WishlistDeal {
   id: string;
@@ -18,6 +19,8 @@ interface WishlistDeal {
   affiliateUrl: string;
   dealType: string;
   isTrending: boolean;
+  inStock?: boolean;
+  isPriceStale?: boolean;
   createdAt: string;
   expiresAt: string | null;
   store: { name: string } | null;
@@ -28,6 +31,7 @@ export default function WishlistPage() {
   const { savedDealIds, totalSaved } = useWishlist();
   const [deals, setDeals] = useState<WishlistDeal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { syncedDeals, isLiveConnected } = useLiveDealsSync(deals);
 
   useEffect(() => {
     if (savedDealIds.length === 0) {
@@ -59,61 +63,63 @@ export default function WishlistPage() {
   }, [savedDealIds]);
 
   return (
-    <div className="min-h-screen bg-gray-50 pt-24 pb-32">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-red-500 to-pink-500 flex items-center justify-center shadow-lg shadow-red-500/20">
-            <Heart size={24} className="text-white fill-white" />
+    <div className="min-h-screen bg-[#f6f8fb] py-6 pb-28 text-slate-900">
+      <div className="max-w-[1280px] mx-auto px-3 sm:px-5">
+        <div className="bg-white border border-slate-200 rounded-lg p-5 mb-5 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+            <Heart size={20} className="text-red-600 fill-red-600" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-gray-900">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
               My Wishlist
             </h1>
-            <p className="text-sm text-gray-500 font-medium">
-              {totalSaved} {totalSaved === 1 ? "item" : "items"} saved
+            <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
+              <span>
+                {totalSaved} {totalSaved === 1 ? "item" : "items"} saved
+              </span>
+              {isLiveConnected && totalSaved > 0 && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Prices
+                </span>
+              )}
             </p>
           </div>
         </div>
 
-        {/* Loading State */}
         {isLoading && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="bg-white rounded-[20px] h-[320px] sm:h-[380px] animate-pulse"
+                className="bg-white border border-slate-200 rounded-lg h-72 animate-pulse"
               />
             ))}
           </div>
         )}
 
-        {/* Empty State */}
-        {!isLoading && deals.length === 0 && (
-          <div className="flex flex-col items-center justify-center text-center py-20">
-            <div className="w-24 h-24 rounded-full bg-gray-100 flex items-center justify-center mb-6">
-              <Heart size={40} className="text-gray-300" />
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 mb-2">
+        {!isLoading && syncedDeals.length === 0 && (
+          <div className="bg-white border border-slate-200 rounded-lg flex flex-col items-center justify-center text-center py-16 px-4">
+            <Heart size={36} className="text-slate-300 mb-3" />
+            <h2 className="text-lg font-bold text-slate-900 mb-1">
               Your wishlist is empty
             </h2>
-            <p className="text-gray-500 max-w-md mb-8">
-              Start adding deals you love by tapping the heart icon on any
-              product card. They&apos;ll appear here so you can find them later.
+            <p className="text-xs sm:text-sm text-slate-500 max-w-md mb-5">
+              Tap the heart icon on any deal card to save it here for quick
+              access.
             </p>
             <Link
               href="/deals"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-b from-[#4F46E5] to-[#2563EB] text-white font-bold rounded-2xl shadow-lg shadow-blue-500/20 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0f2942] hover:bg-[#173b5e] text-white font-bold text-xs sm:text-sm rounded-md"
             >
-              Browse Deals <ArrowRight size={18} />
+              Browse Deals <ArrowRight size={15} />
             </Link>
           </div>
         )}
 
-        {/* Deal Grid */}
-        {!isLoading && deals.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-            {deals.map((deal) => (
+        {!isLoading && syncedDeals.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+            {syncedDeals.map((deal) => (
               <ProductCard key={deal.id} product={deal} />
             ))}
           </div>

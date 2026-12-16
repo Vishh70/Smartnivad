@@ -1,35 +1,32 @@
 import { test, expect } from "../fixtures";
 
 test.describe("Navigation & Core Flows", () => {
-  test("homepage has correct title and hero elements", async ({ page }) => {
+  test("homepage has DealsMagnet-style compact marketplace header and discovery links", async ({
+    page,
+  }) => {
     await page.goto("/");
 
-    // Check title
     await expect(page).toHaveTitle(/SmartNivad/);
 
-    // Check Hero text
-    const heading = page.locator("h1");
-    await expect(heading).toContainText("Find the Best Deals. Save More.");
+    const heading = page.locator("h1").first();
+    await expect(heading).toContainText(
+      /Latest Online Shopping Deals|Shopping Deals/i,
+    );
 
-    // Check CTA buttons
-    const exploreBtn = page.getByRole("button", { name: /Explore Deals/i });
-    const compareBtn = page.getByRole("button", { name: /Compare Products/i });
-    await expect(exploreBtn).toBeVisible();
-    await expect(compareBtn).toBeVisible();
+    const finderLink = page.getByRole("link", { name: /Deal Finder/i }).first();
+    await expect(finderLink).toBeVisible();
   });
 
   test("mobile hamburger menu opens correctly", async ({ page, isMobile }) => {
-    if (!isMobile) return; // Skip if desktop
+    if (!isMobile) return;
 
     await page.goto("/");
 
-    // Click the hamburger menu
     const menuBtn = page.getByLabel("Toggle menu");
     await expect(menuBtn).toBeVisible();
     await menuBtn.click();
 
-    // Verify mobile menu overlay appears
-    const loginBtn = page.getByRole("button", { name: /Log In \/ Sign Up/i });
-    await expect(loginBtn).toBeVisible();
+    const loginLink = page.getByRole("link", { name: /Log In \/ Sign Up/i });
+    await expect(loginLink).toBeVisible();
   });
 });

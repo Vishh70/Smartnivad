@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { generateWithFallback } from "@/lib/ai";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 type ComparisonProduct = {
   title?: string;
@@ -8,16 +9,36 @@ type ComparisonProduct = {
 };
 
 export async function POST(request: Request) {
+  const ip =
+    request.headers.get("x-forwarded-for") ||
+    request.headers.get("x-real-ip") ||
+    "unknown";
+  const rate = checkRateLimit(`ai_compare_${ip}`, 15, 60000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many comparison requests. Please wait a minute." },
+      { status: 429 },
+    );
+  }
+
   try {
-    const { products } = (await request.json()) as { products?: ComparisonProduct[] };
+    const { products } = (await request.json()) as {
+      products?: ComparisonProduct[];
+    };
 
     if (!products || !Array.isArray(products) || products.length < 2) {
-      return NextResponse.json({ error: "At least two products are required for comparison" }, { status: 400 });
+      return NextResponse.json(
+        { error: "At least two products are required for comparison" },
+        { status: 400 },
+      );
     }
 
-    const productsData = products.map(product => 
-      `- ${product.title ?? "Untitled product"} (Price: ₹${product.price ?? "N/A"})\n  Features: ${product.features?.join(", ") || "N/A"}`
-    ).join("\n\n");
+    const productsData = products
+      .map(
+        (product) =>
+          `- ${product.title ?? "Untitled product"} (Price: ₹${product.price ?? "N/A"})\n  Features: ${product.features?.join(", ") || "N/A"}`,
+      )
+      .join("\n\n");
 
     const prompt = `
       You are an expert tech reviewer comparing multiple products.
@@ -47,12 +68,19 @@ export async function POST(request: Request) {
     `;
 
     const content = await generateWithFallback(prompt, true);
-    
+
     const parsed = JSON.parse(content);
     return NextResponse.json(parsed);
-
   } catch (error: unknown) {
     console.error("AI Compare Error:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to generate comparison" }, { status: 500 });
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to generate comparison",
+      },
+      { status: 500 },
+    );
   }
 }

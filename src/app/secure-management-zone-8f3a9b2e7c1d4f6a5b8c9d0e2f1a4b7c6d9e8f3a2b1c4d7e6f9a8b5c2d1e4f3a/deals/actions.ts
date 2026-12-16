@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { publishPublicDealEvent } from "@/lib/realtime";
 
 const dealSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -183,7 +184,7 @@ export async function updateDeal(formData: FormData) {
   const discount =
     Math.round(((originalPrice - currentPrice) / originalPrice) * 100) || 0;
 
-  await prisma.deal.update({
+  const updatedDeal = await prisma.deal.update({
     where: { id: dealId },
     data: {
       title,
@@ -204,6 +205,31 @@ export async function updateDeal(formData: FormData) {
       tags,
       isFeatured: formData.get("isFeatured") === "on",
     },
+    select: {
+      id: true,
+      slug: true,
+      currentPrice: true,
+      originalPrice: true,
+      discount: true,
+      inStock: true,
+      dealType: true,
+      isPriceStale: true,
+      lastCheckedAt: true,
+      updatedAt: true,
+    },
+  });
+
+  void publishPublicDealEvent("deal_updated", {
+    id: updatedDeal.id,
+    slug: updatedDeal.slug,
+    currentPrice: updatedDeal.currentPrice,
+    originalPrice: updatedDeal.originalPrice,
+    discount: updatedDeal.discount,
+    inStock: updatedDeal.inStock,
+    dealType: updatedDeal.dealType,
+    isPriceStale: updatedDeal.isPriceStale,
+    lastCheckedAt: updatedDeal.lastCheckedAt?.toISOString() ?? null,
+    updatedAt: updatedDeal.updatedAt.toISOString(),
   });
 
   revalidatePath(

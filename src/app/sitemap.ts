@@ -7,9 +7,45 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
 
+  const staticPages = [
+    { path: "", changeFrequency: "daily" as const, priority: 1 },
+    { path: "/deals", changeFrequency: "daily" as const, priority: 0.9 },
+    { path: "/deal-finder", changeFrequency: "daily" as const, priority: 0.9 },
+    { path: "/coupons", changeFrequency: "daily" as const, priority: 0.8 },
+    { path: "/sales", changeFrequency: "daily" as const, priority: 0.8 },
+    { path: "/category", changeFrequency: "weekly" as const, priority: 0.7 },
+    { path: "/store", changeFrequency: "weekly" as const, priority: 0.7 },
+    { path: "/brand", changeFrequency: "weekly" as const, priority: 0.7 },
+    { path: "/quiz-answers", changeFrequency: "daily" as const, priority: 0.7 },
+    { path: "/blog", changeFrequency: "weekly" as const, priority: 0.8 },
+    { path: "/guides", changeFrequency: "weekly" as const, priority: 0.8 },
+    { path: "/compare", changeFrequency: "weekly" as const, priority: 0.7 },
+    {
+      path: "/sitemap-directory",
+      changeFrequency: "weekly" as const,
+      priority: 0.5,
+    },
+    { path: "/about", changeFrequency: "monthly" as const, priority: 0.4 },
+    { path: "/contact", changeFrequency: "monthly" as const, priority: 0.4 },
+    {
+      path: "/affiliate-disclosure",
+      changeFrequency: "monthly" as const,
+      priority: 0.3,
+    },
+    { path: "/privacy", changeFrequency: "monthly" as const, priority: 0.3 },
+    { path: "/terms", changeFrequency: "monthly" as const, priority: 0.3 },
+    { path: "/disclaimer", changeFrequency: "monthly" as const, priority: 0.3 },
+  ];
+
+  const staticUrls = staticPages.map((page) => ({
+    url: `${baseUrl}${page.path}`,
+    lastModified: new Date(),
+    changeFrequency: page.changeFrequency,
+    priority: page.priority,
+  }));
+
   try {
-    // Fetch dynamic content
-    const [deals, categories, stores, brands, posts, contents] =
+    const [deals, categories, stores, brands, posts, contents, sales, quizzes] =
       await Promise.all([
         prisma.deal.findMany({
           select: { slug: true, updatedAt: true },
@@ -24,6 +60,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         }),
         prisma.content.findMany({
           select: { slug: true, updatedAt: true, type: true },
+          where: { status: "PUBLISHED" },
+        }),
+        prisma.saleEvent.findMany({
+          select: { slug: true, updatedAt: true },
+          where: { status: "PUBLISHED" },
+        }),
+        prisma.quizPost.findMany({
+          select: { slug: true, updatedAt: true },
           where: { status: "PUBLISHED" },
         }),
       ]);
@@ -68,7 +112,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (c.type === "LISTICLE") prefix = "best";
       if (c.type === "REVIEW") prefix = "reviews";
       if (c.type === "GUIDE") prefix = "guides";
-
       return {
         url: `${baseUrl}/${prefix}/${c.slug}`,
         lastModified: c.updatedAt,
@@ -76,29 +119,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
       };
     });
-    // Static pages
-    const staticPages = [
-      { path: "", changeFrequency: "daily" as const, priority: 1 },
-      { path: "/deals", changeFrequency: "daily" as const, priority: 0.9 },
-      { path: "/coupons", changeFrequency: "daily" as const, priority: 0.8 },
-      { path: "/blog", changeFrequency: "weekly" as const, priority: 0.8 },
-      { path: "/compare", changeFrequency: "weekly" as const, priority: 0.7 },
-      { path: "/about", changeFrequency: "monthly" as const, priority: 0.4 },
-      { path: "/contact", changeFrequency: "monthly" as const, priority: 0.4 },
-      { path: "/privacy", changeFrequency: "monthly" as const, priority: 0.3 },
-      { path: "/terms", changeFrequency: "monthly" as const, priority: 0.3 },
-      {
-        path: "/disclaimer",
-        changeFrequency: "monthly" as const,
-        priority: 0.3,
-      },
-    ];
 
-    const staticUrls = staticPages.map((page) => ({
-      url: `${baseUrl}${page.path}`,
-      lastModified: new Date(),
-      changeFrequency: page.changeFrequency,
-      priority: page.priority,
+    const saleUrls = sales.map((s) => ({
+      url: `${baseUrl}/sales/${s.slug}`,
+      lastModified: s.updatedAt,
+      changeFrequency: "daily" as const,
+      priority: 0.7,
+    }));
+
+    const quizUrls = quizzes.map((q) => ({
+      url: `${baseUrl}/quiz-answers/${q.slug}`,
+      lastModified: q.updatedAt,
+      changeFrequency: "daily" as const,
+      priority: 0.6,
     }));
 
     return [
@@ -107,26 +140,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...categoryUrls,
       ...storeUrls,
       ...brandUrls,
+      ...saleUrls,
       ...postUrls,
       ...contentUrls,
+      ...quizUrls,
     ];
   } catch (error) {
     console.error(
-      "[sitemap.ts] DB unreachable, returning fallback sitemap",
+      "[sitemap.ts] DB unreachable, returning static sitemap",
       error,
     );
-
-    const staticPages = [
-      { path: "", changeFrequency: "daily" as const, priority: 1 },
-      { path: "/deals", changeFrequency: "daily" as const, priority: 0.9 },
-      { path: "/contact", changeFrequency: "monthly" as const, priority: 0.4 },
-    ];
-
-    return staticPages.map((page) => ({
-      url: `${baseUrl}${page.path}`,
-      lastModified: new Date(),
-      changeFrequency: page.changeFrequency,
-      priority: page.priority,
-    }));
+    return staticUrls;
   }
 }

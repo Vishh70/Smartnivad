@@ -30,6 +30,7 @@ export async function GET(request: Request) {
       timestamp: new Date().toISOString(),
       summary: {
         processed: result.processed,
+        skippedCooldown: result.skippedCooldown,
         updated: result.updated,
         unchanged: result.unchanged,
         failed: result.failed,

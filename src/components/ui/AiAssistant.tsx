@@ -1,11 +1,31 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { X, Send, MessageCircle, Sparkles } from "lucide-react";
+import Link from "next/link";
+import {
+  X,
+  Send,
+  MessageCircle,
+  Sparkles,
+  Square,
+  RotateCcw,
+} from "lucide-react";
+
+interface RecommendedDeal {
+  id: string;
+  slug: string;
+  title: string;
+  currentPrice: number;
+  discount: number;
+  storeName: string;
+}
 
 interface Message {
   role: "user" | "assistant";
   content: string;
+  deals?: RecommendedDeal[];
+  isError?: boolean;
+  retryPrompt?: string;
 }
 
 const QUICK_PROMPTS = [
@@ -31,6 +51,7 @@ export function AiAssistant() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Close on outside click
   useEffect(() => {
@@ -50,54 +71,177 @@ export function AiAssistant() {
     };
   }, [isOpen]);
 
+  // Abort active stream on unmount
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   // Auto scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const stopGeneration = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setLoading(false);
+  }, []);
+
   const sendMessage = useCallback(
     async (text: string) => {
-      if (!text.trim() || loading) return;
+      const prompt = text.trim();
+      if (!prompt || loading) return;
 
-      const userMsg: Message = { role: "user", content: text.trim() };
-      setMessages((prev) => [...prev, userMsg]);
+      const userMsg: Message = { role: "user", content: prompt };
+      setMessages((prev) => [
+        ...prev,
+        userMsg,
+        { role: "assistant", content: "" },
+      ]);
       setInput("");
       setLoading(true);
+
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 35_000);
 
       try {
         const res = await fetch("/api/ai/chat", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text.trim(), sessionId }),
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+          },
+          body: JSON.stringify({ message: prompt, sessionId, stream: true }),
+          signal: controller.signal,
         });
 
-        const data = await res.json();
+        const contentType = res.headers.get("content-type") || "";
 
-        if (res.status === 429) {
-          setMessages((prev) => [
-            ...prev,
-            { role: "assistant", content: `⏳ ${data.message}` },
-          ]);
-        } else if (data.error) {
-          setMessages((prev) => [
-            ...prev,
-            { role: "assistant", content: `❌ ${data.message}` },
-          ]);
-        } else {
-          setMessages((prev) => [
-            ...prev,
-            { role: "assistant", content: data.response },
-          ]);
+        if (
+          !res.ok ||
+          !contentType.includes("text/event-stream") ||
+          !res.body
+        ) {
+          const data = (await res.json().catch(() => ({}))) as {
+            message?: string;
+            response?: string;
+            deals?: RecommendedDeal[];
+            error?: string;
+          };
+
+          const msgContent =
+            res.status === 429
+              ? `⏳ ${data.message || "Rate limit exceeded."}`
+              : data.error
+                ? `❌ ${data.message || "Failed to generate response."}`
+                : data.response || "No response available.";
+
+          setMessages((prev) => {
+            const next = [...prev];
+            next[next.length - 1] = {
+              role: "assistant",
+              content: msgContent,
+              deals: data.deals,
+              isError: Boolean(data.error || !res.ok),
+              retryPrompt: Boolean(data.error || !res.ok) ? prompt : undefined,
+            };
+            return next;
+          });
+          return;
         }
-      } catch {
-        setMessages((prev) => [
-          ...prev,
-          {
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let currentEvent = "message";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+
+          for (const rawLine of lines) {
+            const line = rawLine.trimEnd();
+            if (!line) {
+              currentEvent = "message";
+              continue;
+            }
+            if (line.startsWith("event:")) {
+              currentEvent = line.slice(6).trim();
+            } else if (line.startsWith("data:")) {
+              const jsonStr = line.slice(5).trim();
+              try {
+                const payload = JSON.parse(jsonStr) as {
+                  text?: string;
+                  deals?: RecommendedDeal[];
+                  message?: string;
+                };
+                if (currentEvent === "deals" && Array.isArray(payload.deals)) {
+                  setMessages((prev) => {
+                    const next = [...prev];
+                    const last = next[next.length - 1];
+                    if (last?.role === "assistant") {
+                      next[next.length - 1] = { ...last, deals: payload.deals };
+                    }
+                    return next;
+                  });
+                } else if (currentEvent === "chunk" && payload.text) {
+                  setMessages((prev) => {
+                    const next = [...prev];
+                    const last = next[next.length - 1];
+                    if (last?.role === "assistant") {
+                      next[next.length - 1] = {
+                        ...last,
+                        content: last.content + payload.text,
+                      };
+                    }
+                    return next;
+                  });
+                } else if (currentEvent === "error") {
+                  setMessages((prev) => {
+                    const next = [...prev];
+                    next[next.length - 1] = {
+                      role: "assistant",
+                      content: `❌ ${payload.message || "AI stream interrupted."}`,
+                      isError: true,
+                      retryPrompt: prompt,
+                    };
+                    return next;
+                  });
+                }
+              } catch {
+                // Ignore malformed SSE event payload
+              }
+            }
+          }
+        }
+      } catch (err) {
+        const aborted = err instanceof Error && err.name === "AbortError";
+        setMessages((prev) => {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          if (aborted && last?.role === "assistant" && last.content.trim()) {
+            return next; // Keep partial streamed content when cancelled
+          }
+          next[next.length - 1] = {
             role: "assistant",
-            content: "❌ Something went wrong. Please try again.",
-          },
-        ]);
+            content: aborted
+              ? "⏹ Response cancelled or timed out."
+              : "❌ Something went wrong. Please try again.",
+            isError: true,
+            retryPrompt: prompt,
+          };
+          return next;
+        });
       } finally {
+        clearTimeout(timeoutId);
+        abortControllerRef.current = null;
         setLoading(false);
       }
     },
@@ -106,7 +250,7 @@ export function AiAssistant() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    sendMessage(input);
+    void sendMessage(input);
   };
 
   return (
@@ -141,12 +285,13 @@ export function AiAssistant() {
               <div>
                 <h3 className="text-sm font-bold text-gray-900">SmartNivad</h3>
                 <p className="text-[10px] text-gray-500 font-medium">
-                  Your shopping assistant
+                  Your shopping assistant {loading ? "· Streaming..." : ""}
                 </p>
               </div>
             </div>
             <button
               onClick={() => setIsOpen(false)}
+              aria-label="Close AI Assistant"
               className="p-2 rounded-xl hover:bg-black/5 text-gray-400 hover:text-gray-700 transition-colors"
             >
               <X size={18} />
@@ -170,7 +315,7 @@ export function AiAssistant() {
                   {QUICK_PROMPTS.map((prompt) => (
                     <button
                       key={prompt}
-                      onClick={() => sendMessage(prompt)}
+                      onClick={() => void sendMessage(prompt)}
                       className="text-left px-4 py-3 rounded-xl bg-gray-50 hover:bg-blue-50 border border-gray-100 hover:border-blue-200 text-sm text-gray-700 hover:text-blue-700 font-medium transition-all"
                     >
                       {prompt}
@@ -192,22 +337,52 @@ export function AiAssistant() {
                       : "bg-gray-50 text-gray-800 border border-gray-100 rounded-bl-md"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                  {msg.content ? (
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                  ) : (
+                    <div className="flex gap-1.5 py-1">
+                      <span className="w-2 h-2 rounded-full bg-gray-400 typing-dot" />
+                      <span className="w-2 h-2 rounded-full bg-gray-400 typing-dot" />
+                      <span className="w-2 h-2 rounded-full bg-gray-400 typing-dot" />
+                    </div>
+                  )}
+
+                  {msg.deals && msg.deals.length > 0 && (
+                    <div className="mt-2.5 pt-2 border-t border-gray-200 space-y-1.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                        Matching Live Deals
+                      </p>
+                      {msg.deals.slice(0, 3).map((d) => (
+                        <Link
+                          key={d.id}
+                          href={`/product/${d.slug}`}
+                          onClick={() => setIsOpen(false)}
+                          className="block rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 text-xs hover:border-blue-400 transition-colors"
+                        >
+                          <div className="font-semibold text-gray-900 line-clamp-1">
+                            {d.title}
+                          </div>
+                          <div className="text-[11px] text-blue-700 font-bold">
+                            ₹{d.currentPrice.toLocaleString("en-IN")} ·{" "}
+                            {d.discount}% OFF · {d.storeName}
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+
+                  {msg.isError && msg.retryPrompt && !loading && (
+                    <button
+                      type="button"
+                      onClick={() => void sendMessage(msg.retryPrompt!)}
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                    >
+                      <RotateCcw size={12} /> Retry
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
-
-            {loading && (
-              <div className="flex justify-start">
-                <div className="bg-gray-50 border border-gray-100 px-4 py-3 rounded-2xl rounded-bl-md">
-                  <div className="flex gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-gray-400 typing-dot" />
-                    <span className="w-2 h-2 rounded-full bg-gray-400 typing-dot" />
-                    <span className="w-2 h-2 rounded-full bg-gray-400 typing-dot" />
-                  </div>
-                </div>
-              </div>
-            )}
 
             <div ref={messagesEndRef} />
           </div>
@@ -227,13 +402,25 @@ export function AiAssistant() {
                 className="flex-1 px-4 py-3 bg-white rounded-xl border border-gray-200 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition-all"
                 disabled={loading}
               />
-              <button
-                type="submit"
-                disabled={loading || !input.trim()}
-                className="p-3 rounded-xl gradient-btn text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-md"
-              >
-                <Send size={18} />
-              </button>
+              {loading ? (
+                <button
+                  type="button"
+                  onClick={stopGeneration}
+                  aria-label="Stop response"
+                  className="p-3 rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all shadow-md"
+                >
+                  <Square size={18} />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  aria-label="Send message"
+                  className="p-3 rounded-xl gradient-btn text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-md"
+                >
+                  <Send size={18} />
+                </button>
+              )}
             </div>
           </form>
         </div>

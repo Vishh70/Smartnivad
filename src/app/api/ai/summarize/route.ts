@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { generateWithFallback } from "@/lib/ai";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const { productTitle, productDescription } = (await request.json()) as {
       productTitle?: string;
@@ -9,7 +15,10 @@ export async function POST(request: Request) {
     };
 
     if (!productTitle) {
-      return NextResponse.json({ error: "Product title is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Product title is required" },
+        { status: 400 },
+      );
     }
 
     const prompt = `
@@ -33,13 +42,18 @@ export async function POST(request: Request) {
     `;
 
     const content = await generateWithFallback(prompt, true);
-    
+
     // Parse the returned JSON
     const parsed = JSON.parse(content);
     return NextResponse.json(parsed);
-
   } catch (error: unknown) {
     console.error("AI Summarize Error:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to generate summary" }, { status: 500 });
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error ? error.message : "Failed to generate summary",
+      },
+      { status: 500 },
+    );
   }
 }
